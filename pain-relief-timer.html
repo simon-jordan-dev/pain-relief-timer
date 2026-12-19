@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pain relief">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Pain relief timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#191919">
+<script>
+  // apply saved theme before paint
+  const th = localStorage.getItem('painTimer.theme');
+  if (th) document.documentElement.dataset.theme = th;
+</script>
+<style>
+  /* Palette: validated categorical slots 1–2 (blue, orange), status colours, neutral inks */
+  :root {
+    --bg:#f6f6f5; --card:#ffffff; --ink:#191919; --muted:#666666; --line:rgba(11,11,11,.10); --soft:#f1f1f0;
+    --grid:#e7e7e7; --axis:#c2c2c2; --night:rgba(25,25,25,.035);
+    --para:#257de0; --ibu:#f47230;
+    --good:#0aac23; --good-text:#006c10; --warn:#fbb315; --crit:#dc3c3d;
+    --btn:#191919; --btn-ink:#ffffff;
+    --shadow:0 1px 2px rgba(0,0,0,.04);
+    color-scheme: light;
+  }
+  :root[data-theme=dark] {
+    --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
+    --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
+    --para:#338ced; --ibu:#e76624;
+    --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
+    --btn:#efefef; --btn-ink:#191919; --shadow:none;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme=light])) {
+      --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
+      --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
+      --para:#338ced; --ibu:#e76624;
+      --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
+      --btn:#efefef; --btn-ink:#191919; --shadow:none;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:760px; margin:0 auto; padding:calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; justify-content:space-between; align-items:center; }
+  h1 { font-size:1.25rem; margin:0; letter-spacing:-.015em; font-weight:650; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:var(--shadow); }
+  .muted { color:var(--muted); }
+  .small { font-size:.84rem; }
+  .num { font-variant-numeric:tabular-nums; }
+  button, select, input { font:inherit; color:inherit; }
+  button { border:0; border-radius:9px; padding:8px 14px; cursor:pointer; background:var(--soft); transition:background .15s, opacity .15s; }
+  button:hover { background:color-mix(in srgb, var(--soft) 80%, var(--ink) 6%); }
+  .icon-btn { background:none; padding:6px 9px; font-size:1rem; color:var(--muted); border:1px solid var(--line); }
+  .link { background:none; padding:0; color:var(--muted); text-decoration:underline; text-underline-offset:2px; font-size:.8rem; }
+  .link:hover { background:none; color:var(--ink); }
+  select, input[type=datetime-local], input[type=time] { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  .eyebrow { font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+
+  .hero { display:flex; align-items:center; gap:18px; }
+  .hero .ring { flex:none; width:58px; height:58px; }
+  .hero .big { font-size:1.4rem; font-weight:650; letter-spacing:-.015em; margin:2px 0; }
+  .next-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px; }
+  .next-item + .next-item { border-left:1px solid var(--line); padding-left:18px; }
+  @media (max-width:480px){ .next-grid { grid-template-columns:1fr; } .next-item + .next-item { border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:12px; } }
+
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:580px){ .grid { grid-template-columns:1fr; } }
+  .drug { display:flex; flex-direction:column; }
+  .drug.para { --c:var(--para); } .drug.ibu { --c:var(--ibu); }
+  .drug .top { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:24px; }
+  .drug h2 { margin:0; font-size:.95rem; font-weight:600; display:flex; align-items:center; gap:8px; }
+  .drug h2 .mg { font-weight:400; font-size:.82rem; }
+  .swatch { width:8px; height:8px; border-radius:2px; background:var(--c); flex:none; }
+  .badge { display:inline-flex; align-items:center; gap:6px; font-size:.75rem; font-weight:600; padding:2px 8px 2px 7px;
+           border-radius:999px; background:var(--soft); color:var(--ink); }
+  .badge i { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  .badge.good i { background:var(--good); } .badge.warn i { background:var(--warn); } .badge.crit i { background:var(--crit); }
+  .when { font-size:1.75rem; font-weight:650; letter-spacing:-.02em; margin-top:14px; line-height:1.1; }
+  .bar { height:3px; background:var(--soft); border-radius:2px; margin-top:14px; position:relative; }
+  .bar > i { display:block; height:100%; background:var(--c); border-radius:2px; }
+  .bar > b { position:absolute; top:-3px; bottom:-3px; width:2px; border-radius:1px; background:var(--ink); opacity:.4; }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; min-height:36px; }
+  .take { background:var(--btn); color:var(--btn-ink); font-weight:600; padding:8px 16px; border-radius:9px; font-size:.88rem; }
+  .take:hover { background:var(--btn); opacity:.85; }
+  .take.early { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--axis); }
+  .take.early:hover { background:var(--soft); opacity:1; }
+
+  .chart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  h3 { margin:0; font-size:.95rem; font-weight:600; }
+  .now-vals { display:flex; gap:14px; font-size:.82rem; font-variant-numeric:tabular-nums; align-items:center; }
+  .totals { display:flex; gap:12px; }
+  .key { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:6px; vertical-align:0; }
+  #chartWrap { position:relative; margin-top:14px; }
+  #chart { width:100%; height:auto; display:block; touch-action:none; overflow:visible; }
+  #chart text { fill:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+  #chart { cursor:crosshair; }
+  #chartPop { position:absolute; top:8px; z-index:2; background:var(--card); border:1px solid var(--line); border-radius:12px;
+              padding:10px 12px; box-shadow:0 8px 28px rgba(0,0,0,.16); min-width:230px; }
+  #chartPop .pop-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  #chartPop .pop-head .del { margin-left:auto; }
+  #chartPop .pop-btns { display:flex; flex-direction:column; gap:6px; margin-bottom:4px; }
+  #chartPop .pop-btns button { text-align:left; display:flex; align-items:center; gap:2px; }
+  #tip { position:absolute; pointer-events:none; background:var(--card); border:1px solid var(--line); border-radius:10px;
+         padding:9px 11px; font-size:.8rem; box-shadow:0 4px 16px rgba(0,0,0,.12); white-space:nowrap; display:none; min-width:170px; }
+  #tip .r { display:flex; justify-content:space-between; gap:16px; }
+  #tip .r span:last-child { font-variant-numeric:tabular-nums; font-weight:600; }
+  #tip hr { border:0; border-top:1px solid var(--line); margin:6px 0; }
+  .legend { display:flex; gap:18px; flex-wrap:wrap; font-size:.8rem; color:var(--muted); margin-top:10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .legend .ring-key { width:9px; height:9px; border-radius:50%; background:var(--card); box-shadow:inset 0 0 0 2.5px var(--muted); }
+  .legend .ring-key.faint { box-shadow:inset 0 0 0 1.5px var(--muted); opacity:.6; }
+  .planner { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+  .plan-table { margin-top:10px; }
+  .dt { display:inline-flex; gap:8px; align-items:baseline; padding:6px 12px; border-radius:10px; background:var(--soft); color:inherit; }
+  .dt:hover { box-shadow:inset 0 0 0 1px var(--line); }
+  .dt-day { font-size:.82rem; color:var(--muted); } .dt-time { font-weight:650; font-size:1rem; }
+  .clock-back { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.45); display:grid; place-items:center; padding:12px; animation:fade .12s ease-out; }
+  @keyframes fade { from { opacity:0; } }
+  .clock { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px; width:min(340px, 100%); box-shadow:0 20px 60px rgba(0,0,0,.35); outline:none; }
+  .clock-days { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+  .chip { padding:6px 12px; border-radius:999px; font-size:.85rem; background:var(--soft); white-space:nowrap; }
+  .chip.on { background:var(--btn); color:var(--btn-ink); }
+  .clock-read { display:flex; justify-content:center; align-items:center; gap:2px; font-size:2.6rem; font-weight:650; margin:12px 0 6px; }
+  .seg { font:inherit; padding:0 8px; border-radius:10px; background:none; color:var(--muted); }
+  .seg.on { color:var(--ink); background:var(--soft); }
+  .dial { width:100%; max-width:260px; display:block; margin:0 auto; touch-action:none; cursor:pointer; user-select:none; }
+  .dial .face { fill:var(--soft); }
+  .dial .hand { stroke:var(--ink); stroke-width:2; } .dial .hand-dot { fill:var(--ink); }
+  .dial .knob { fill:var(--ink); }
+  .dial .n { font-size:14px; text-anchor:middle; dominant-baseline:central; fill:var(--ink); font-variant-numeric:tabular-nums; pointer-events:none; }
+  .dial .n.inner { font-size:12px; fill:var(--muted); }
+  .dial .n.on { fill:var(--card); font-weight:700; }
+  .clock-hint { text-align:center; margin-top:8px; }
+  .clock-foot { display:flex; gap:8px; margin-top:14px; align-items:center; }
+  @media (max-width:560px){ .clock-back { place-items:end center; } .clock { border-radius:20px 20px 0 0; width:100%; } }
+  .when-day { font-size:.9rem; font-weight:500; color:var(--muted); margin-left:8px; letter-spacing:0; }
+  .take.soon { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--crit); }
+  .take.soon:hover { background:var(--soft); opacity:1; }
+  .nudge-cell { text-align:right; white-space:nowrap; }
+  .nudge { background:none; color:var(--muted); font-size:.78rem; padding:4px 7px; min-width:34px; font-variant-numeric:tabular-nums; }
+  .nudge:hover { color:var(--ink); background:var(--soft); }
+  .add-plan { font-size:.84rem; padding:6px 12px; }
+  .empty-plan { margin-top:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chips:empty { display:none; }
+  .chip { display:inline-flex; align-items:center; gap:8px; padding:5px 6px 5px 10px; border-radius:999px; border:1px solid var(--line);
+          font-size:.84rem; font-variant-numeric:tabular-nums; }
+  .chip button { background:none; padding:0 6px; color:var(--muted); font-size:.85rem; }
+  .legend .dash { width:16px; height:0; border-radius:0; border-top:2px dashed var(--muted); vertical-align:3px; }
+
+  table { width:100%; border-collapse:collapse; }
+  td { padding:8px 4px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:last-child td { border-bottom:0; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:9px; }
+  td input, td select { border-color:transparent; background:transparent; padding:3px 4px; font-variant-numeric:tabular-nums; }
+  td select { font-size:.85rem; color:var(--muted); }
+  td input:hover, td input:focus, td select:hover, td select:focus { border-color:var(--line); background:var(--card); color:var(--ink); }
+  .del { background:none; color:var(--muted); padding:4px 8px; }
+  .flag { display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%;
+          background:var(--crit); color:#fff; font-size:.7rem; font-weight:700; cursor:help; margin-left:6px; vertical-align:1px; }
+
+  details.card { padding:0; }
+  details > summary { cursor:pointer; padding:16px 20px; font-weight:650; list-style:none; display:flex; justify-content:space-between; }
+  details > summary::-webkit-details-marker { display:none; }
+  details > summary::after { content:"▾"; color:var(--muted); transition:transform .15s; }
+  details[open] > summary::after { transform:rotate(180deg); }
+  details > .body { padding:0 20px 20px; display:flex; flex-direction:column; gap:16px; }
+  .field label { display:block; font-size:.84rem; color:var(--muted); margin-bottom:6px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  ul.safety { margin:0; padding-left:18px; } ul.safety li { margin:5px 0; }
+  .flash { animation:flash 1s ease-in-out 3; }
+  @keyframes flash { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent); } }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(20px); opacity:0; transition:.2s;
+           background:var(--btn); color:var(--btn-ink); border-radius:12px; padding:10px 14px; display:flex; gap:14px; align-items:center;
+           box-shadow:0 8px 28px rgba(0,0,0,.22); pointer-events:none; font-size:.9rem; }
+  #toast.show { opacity:1; transform:translateX(-50%); pointer-events:auto; }
+  #alertBar { display:flex; flex-direction:column; gap:8px; }
+  .alert { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; background:var(--card);
+           border:1px solid var(--line); box-shadow:0 0 0 2px color-mix(in srgb, var(--good) 35%, transparent); }
+  .alert-text { flex:1; display:flex; flex-direction:column; line-height:1.3; }
+  .alert .take { padding:7px 14px; }
+  .alert button:not(.take):not(.del) { font-size:.85rem; padding:7px 12px; }
+  .pulse { width:10px; height:10px; border-radius:50%; flex:none; animation:pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; transform:scale(.8); } }
+  .food { background:none; padding:1px 7px; margin-left:6px; font-size:.75rem; border-radius:999px; color:var(--muted); box-shadow:inset 0 0 0 1px var(--line); }
+  .food.yes { color:var(--good-text); }
+  .food.no { color:var(--crit); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--crit) 40%, transparent); }
+  @media (max-width:560px){
+    .plan-table tr { display:grid; grid-template-columns:1fr auto; }
+    #log td:first-child { white-space:nowrap; }
+    .plan-table td.nudge-cell { grid-column:1 / -1; text-align:left; order:3; }
+    .alert { flex-wrap:wrap; } .alert-text { min-width:60%; }
+  }
+  #toast { width:max-content; max-width:calc(100vw - 24px); }
+  #toast button { background:none; color:inherit; font-weight:700; padding:2px 4px; text-decoration:underline; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Pain relief timer</h1>
+    <button id="installBtn" hidden>Install app</button>
+    <button class="icon-btn" id="themeBtn" title="Theme"></button>
+  </header>
+
+  <div id="alertBar" hidden></div>
+
+  <div class="card hero" id="hero"></div>
+
+  <div class="grid">
+    <div class="card drug para" id="card-para"></div>
+    <div class="card drug ibu" id="card-ibu"></div>
+  </div>
+
+  <div class="card">
+    <div class="chart-head">
+      <div><h3>Estimated relief</h3><div class="small muted">Past 8 h · next 16 h · click the chart to plan a dose there</div></div>
+      <div class="now-vals" id="nowVals"></div>
+    </div>
+    <div id="chartWrap"><svg id="chart" viewBox="0 0 720 270" role="img" aria-label="Estimated relief curves"></svg><div id="tip"></div><div id="chartPop" hidden></div></div>
+    <div class="legend">
+      <span><i style="background:var(--para)"></i>Paracetamol</span>
+      <span><i style="background:var(--ibu)"></i>Ibuprofen</span>
+      <span><i class="dash"></i>Future</span>
+      <span><i class="ring-key"></i>Your plan</span>
+      <span><i class="ring-key faint"></i>Suggested</span>
+    </div>
+    <div class="planner">
+      <div class="row" style="justify-content:space-between">
+        <h3>Plan ahead</h3>
+        <div class="row"><button class="add-plan" data-drug="para"><span class="key" style="background:var(--para)"></span>Add paracetamol</button>
+          <button class="add-plan" data-drug="ibu"><span class="key" style="background:var(--ibu)"></span>Add ibuprofen</button></div>
+      </div>
+      <div class="small muted" style="margin-top:4px">Adds the dose at the next time that's allowed and you're awake. Change the time below; the chart updates as you go.</div>
+      <div id="planList"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Last 24 hours</h3><span class="small muted totals" id="totals"></span></div>
+    <table><tbody id="log"></tbody></table>
+    <div class="row" style="margin-top:12px">
+      <select id="pastDrug"><option value="para">Paracetamol</option><option value="ibu">Ibuprofen</option></select>
+      <span id="pastDt"></span>
+      <button id="pastAdd">Add</button>
+    </div>
+  </div>
+
+  <details class="card">
+    <summary>Settings</summary>
+    <div class="body">
+      <div class="field">
+        <label>Sleep hours</label>
+        <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div>
+        <div class="small muted" style="margin-top:6px">No doses are suggested and no reminders go off while you're asleep; they move to your wake-up time.</div>
+      </div>
+      <div class="field">
+        <label>Reminders</label>
+        <div class="row">
+          <button id="testNotifyBtn">Send test notification</button>
+          <span class="small muted" id="notifyState"></span>
+        </div>
+        <div class="small muted" style="margin-top:6px">You get a heads-up 10 minutes before each recommended dose time and another when it's due, while this page is open (even if minimised).</div>
+      </div>
+      <div class="field">
+        <label>Phone reminders (ntfy)</label>
+        <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="phoneOn"> Send reminders from this device to the ntfy app, so they arrive even when the phone is locked</label>
+        <div id="phoneBox" hidden style="margin-top:8px">
+          <div class="small">In the ntfy app tap <b>+</b>, keep the server as ntfy.sh, and subscribe to this topic:</div>
+          <div class="row" style="margin-top:6px"><code id="phoneTopic" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all"></code><button id="phoneCopy">Copy</button><button id="phoneTest">Send test</button></div>
+          <div class="small muted" style="margin-top:6px">Turn this on in one place only (your phone), so reminders follow the doses you log there. The topic name is the only key, so keep it private. ntfy.sh sees the drug name and time of each reminder.</div>
+        </div>
+        <div class="small muted" id="phoneState" style="margin-top:6px"></div>
+      </div>
+      <div class="field">
+        <label>Your data</label>
+        <div class="row">
+          <button id="exportBtn">Download backup</button>
+          <button id="importBtn">Restore backup</button>
+          <button id="clearBtn">Clear history</button>
+          <input type="file" id="importFile" accept="application/json" hidden>
+        </div>
+        <div class="small muted" id="storageNote" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </details>
+
+</main>
+<div id="toast"></div>
+
+<script>
+const H = 3600e3, MIN = 60e3;
+const KEY = 'painTimer.doses.v1', THEME_KEY = 'painTimer.theme';
+const LEAD_MIN = 10;
+
+// ---------- rules ----------
+// minGap: hard minimum between doses (label). recGap: recommended spacing (even cover across the day).
+// Ibuprofen: fixed at the 2400 mg/day maximum (6 × 400 mg, at least 4 h apart)
+const regimen = { maxDoses:6, maxMg:2400, recH:4 };
+
+// One tablet per dose for both drugs.
+const DRUGS = {
+  para: { name:'Paracetamol', tabMg:500, maxDoses:4, maxMg:4000, ka:2.0, ke:0.30,
+          minGap: () => 4, recGap: () => 6 },
+  ibu:  { name:'Ibuprofen', tabMg:400, ka:1.0, ke:0.22,
+          get maxDoses(){ return regimen.maxDoses; }, get maxMg(){ return regimen.maxMg; },
+          minGap: () => 4, recGap: () => regimen.recH },
+};
+const mgOf = id => DRUGS[id].tabMg;
+const color = id => getComputedStyle(document.documentElement).getPropertyValue('--' + id).trim();
+// Relative strength per dose (1 = one full standard dose), with diminishing returns
+const strength = (drug, mg) => drug === 'para' ? (mg >= 1000 ? 0.7 : 0.6 * mg / 500) : (mg >= 800 ? 1.15 : mg / 400);
+
+// ---------- storage ----------
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+let doses = load();
+function load(){
+  try {
+    return (JSON.parse(localStorage.getItem(KEY)) || []).filter(d => DRUGS[d.drug] && typeof d.t === 'number').map((d, i) => ({
+      id: d.id || (d.t + '-' + i), drug: d.drug, t: d.t, mg: d.mg ?? (d.drug === 'para' ? 1000 : 400), ...(d.food !== undefined ? { food: d.food } : {}) }));
+  } catch { return []; }
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(doses)); }
+
+// Planned future doses the user has placed ahead of time
+const PLAN_KEY = 'painTimer.plans.v1';
+let plans = (() => { try { return JSON.parse(localStorage.getItem(PLAN_KEY)) || []; } catch { return []; } })()
+  .filter(d => DRUGS[d.drug] && typeof d.t === 'number').map(d => ({ ...d, mg: mgOf(d.drug), user:true, planned:true }));
+function savePlans(){ localStorage.setItem(PLAN_KEY, JSON.stringify(plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})))); }
+function prunePlans(){   // drop plans more than 2 h in the past (missed)
+  const n = plans.length; plans = plans.filter(p => p.t > Date.now() - 2*H); if (plans.length !== n) savePlans();
+}
+const nextPlan = id => plans.filter(p => p.drug === id && p.t > Date.now() - 2*H).sort((a,b) => a.t - b.t)[0];
+// When to remind: the user's plan if there is one, otherwise the recommended time
+const dueTime = id => nextPlan(id)?.t ?? recommended(id, 0);
+if (navigator.storage?.persist) navigator.storage.persist().then(ok => {
+  document.getElementById('storageNote').textContent = ok
+    ? 'Your history is kept in this browser and won\'t be cleared automatically. It\'s lost only if you clear site data.'
+    : 'Your history is kept in this browser between visits. Download a backup if you clear browsing data.';
+});
+
+// ---------- timing ----------
+const dosesOf = (id, list = doses) => list.filter(d => d.drug === id).sort((a,b) => a.t - b.t);
+const windowAt = (mine, t) => mine.filter(x => x.t > t - 24*H && x.t <= t);
+function fitsCap(id, mine, t, mgNext){
+  const w = windowAt(mine, t), d = DRUGS[id];
+  return w.length + 1 <= d.maxDoses && w.reduce((s,x) => s + x.mg, 0) + mgNext <= d.maxMg;
+}
+// Earliest time ≥ from at which the gap rule (kind: 'minGap' | 'recGap') and the 24 h caps are both met.
+function nextTime(id, kind, from = Date.now(), list = doses, mgNext = mgOf(id)){
+  const d = DRUGS[id], mine = dosesOf(id, list);
+  if (!mine.length) return from;
+  const last = mine.at(-1);
+  let t = Math.max(from, last.t + d[kind](last.mg)*H);
+  for (let g = 0; g < 50 && !fitsCap(id, mine, t, mgNext); g++) t = windowAt(mine, t)[0].t + 24*H;
+  return t;
+}
+const earliest = (id, from, list, mg) => nextTime(id, 'minGap', from, list, mg);
+// Sleep window: suggested doses and reminders are pushed to wake-up time (never earlier, so limits still hold)
+const SLEEP_KEY = 'painTimer.sleep.v1';
+let sleep = (() => { try { return JSON.parse(localStorage.getItem(SLEEP_KEY)) || { from:'23:00', to:'07:00' }; } catch { return { from:'23:00', to:'07:00' }; } })();
+const hm = s => s.split(':').map(Number);
+function sleepSpan(day){   // the sleep period that starts on this calendar day
+  const a = new Date(day); a.setHours(...hm(sleep.from), 0, 0);
+  const b = new Date(day); b.setHours(...hm(sleep.to), 0, 0);
+  if (b <= a) b.setDate(b.getDate() + 1);
+  let A = a.getTime(), B = b.getTime();
+  // A dose you've planned or taken inside sleep hours means you're up then:
+  // in the first half it moves bedtime later, in the second half it moves waking earlier.
+  const mid = (A + B) / 2;
+  for (const d of doses.concat(plans)) {
+    if (d.t < A || d.t >= B) continue;
+    if (d.t < mid) A = Math.max(A, d.t + 15*MIN); else B = Math.min(B, d.t);
+  }
+  return [A, Math.max(A, B)];
+}
+function asleepAt(t){
+  for (const k of [-1, 0]) { const d = new Date(t); d.setDate(d.getDate() + k); const [a, b] = sleepSpan(d); if (t >= a && t < b) return [a, b]; }
+  return null;
+}
+const shiftAwake = t => { const w = asleepAt(t); return w ? w[1] : t; };
+const recommended = (id, from, list, mg) => shiftAwake(nextTime(id, 'recGap', from, list, mg));
+function status(id, now = Date.now()){
+  const d = DRUGS[id], mine = dosesOf(id).filter(x => x.t <= now), last = mine.at(-1);
+  const w = windowAt(mine, now);
+  const rec = recommended(id, now), early = earliest(id, now);
+  const capBound = !!last && early > Math.max(now, last.t + d.minGap(last.mg)*H) + 1000;   // limited by the 24 h cap, not the gap
+  return { last, rec, early, capBound, doseCount: w.length, mgUsed: w.reduce((s,x) => s + x.mg, 0),
+           state: rec <= now ? 'due' : early <= now ? 'early' : 'wait' };
+}
+// Problems with one dose given the rest of the history (for warnings)
+function problems(dose, list = doses){
+  const d = DRUGS[dose.drug], mine = dosesOf(dose.drug, list), out = [];
+  const i = mine.findIndex(x => x === dose || x.id === dose.id);
+  const prev = mine[i-1];
+  if (prev && dose.t - prev.t < d.minGap(prev.mg)*H) out.push(`less than ${d.minGap(prev.mg)} h after the previous dose`);
+  const w = windowAt(mine, dose.t);
+  if (w.length > d.maxDoses) out.push(`more than ${d.maxDoses} doses in 24 h`);
+  const mg = w.reduce((s,x) => s + x.mg, 0);
+  if (mg > d.maxMg) out.push(`${mg} mg in 24 h (limit ${d.maxMg} mg)`);
+  return out;
+}
+
+// ---------- formatting ----------
+const fmtTime = t => new Date(t).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', hour12:false});
+const fmtDate = t => new Date(t).toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' });
+const fmtDay = t => `${fmtDate(t)} ${fmtTime(t)}`;
+const fmtWhen = t => `${fmtTime(t)}<span class="when-day">${fmtDate(t)}</span>`;
+function fmtLeft(ms){ const m = Math.max(1, Math.ceil(ms/MIN)), h = Math.floor(m/60); return h ? `${h} h ${String(m%60).padStart(2,'0')} min` : `${m} min`; }
+// Day + time picker (day list shows "Sat 19 Dec", no year)
+const dayStart = t => { const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const hhmm = t => { const d = new Date(t); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
+// Tap the chip to open a round clock picker. mode 'future' (plans) or 'past' (history) decides which day a bare time means.
+function dtPicker(t, id, from = -2, to = 2, mode = 'future'){
+  return `<button type="button" class="dt" data-id="${id}" data-t="${t}" data-from="${from}" data-to="${to}" data-mode="${mode}" aria-label="Change day and time">
+    <span class="dt-day">${fmtDate(t)}</span><span class="dt-time num">${fmtTime(t)}</span></button>`;
+}
+const readDt = el => +el.dataset.t;
+const onDt = (root, fn) => root.querySelectorAll('.dt').forEach(el => el.onclick = () =>
+  openClock(+el.dataset.t, { from:+el.dataset.from, to:+el.dataset.to, mode:el.dataset.mode }, t => {
+    el.dataset.t = t; el.querySelector('.dt-day').textContent = fmtDate(t); el.querySelector('.dt-time').textContent = fmtTime(t);
+    fn(el.dataset.id, t);
+  }));
+const editing = root => root.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+
+function openClock(t0, { from = -2, to = 2, mode = 'future' } = {}, done){
+  const today = dayStart(Date.now());
+  const days = []; for (let k = from; k <= to; k++) { const d = new Date(today); d.setDate(d.getDate() + k); days.push(d.getTime()); }
+  if (!days.includes(dayStart(t0))) { days.push(dayStart(t0)); days.sort((a,b) => a - b); }
+  const st = { day: dayStart(t0), h: new Date(t0).getHours(), m: new Date(t0).getMinutes(), part: 'h', dayTouched: false, typed: '' };
+  const at = (day, h, m) => { const d = new Date(day); d.setHours(h, m, 0, 0); return d.getTime(); };
+  // Until you pick a day yourself, the day follows the time: next occurrence for plans, last one for history
+  function autoDay(){
+    if (st.dayTouched) return;
+    const now = Date.now();
+    const c = days.map(d => at(d, st.h, st.m));
+    const pick = mode === 'past' ? c.filter(x => x <= now).pop() : c.find(x => x >= now - 30*MIN);
+    if (pick !== undefined) st.day = dayStart(pick);
+  }
+  const back = document.createElement('div'); back.className = 'clock-back';
+  back.innerHTML = `<div class="clock" role="dialog" aria-label="Pick a time" tabindex="-1">
+    <div class="clock-days"></div>
+    <div class="clock-read num"><button class="seg" data-part="h"></button>:<button class="seg" data-part="m"></button></div>
+    <svg class="dial" viewBox="0 0 240 240"></svg>
+    <div class="clock-hint small muted">Tap or drag the dial, or type the time (e.g. 2315)</div>
+    <div class="clock-foot"><button data-act="now">Now</button><span style="flex:1"></span><button data-act="cancel">Cancel</button><button class="take" data-act="ok">Set</button></div>
+  </div>`;
+  document.body.appendChild(back);
+  const box = back.querySelector('.clock'), svg = back.querySelector('.dial');
+  const close = () => { back.remove(); document.removeEventListener('keydown', key, true); };
+  const finish = () => { close(); done(at(st.day, st.h, st.m)); };
+  const pos = (i, r) => { const a = (i / 12) * 2*Math.PI - Math.PI/2; return [120 + r*Math.cos(a), 120 + r*Math.sin(a)]; };
+  function draw(){
+    back.querySelector('.clock-days').innerHTML = days.map(d =>
+      `<button class="chip ${d === st.day ? 'on' : ''}" data-day="${d}">${d === today ? 'Today' : fmtDate(d)}</button>`).join('');
+    back.querySelectorAll('.seg').forEach(b => {
+      b.textContent = String(b.dataset.part === 'h' ? st.h : st.m).padStart(2, '0');
+      b.classList.toggle('on', b.dataset.part === st.part);
+    });
+    let g = `<circle cx="120" cy="120" r="116" class="face"/>`;
+    let sel;
+    if (st.part === 'h') {
+      sel = st.h < 12 ? pos(st.h, 96) : pos(st.h - 12, 62);
+    } else sel = pos(st.m / 5, 96);
+    g += `<line x1="120" y1="120" x2="${sel[0]}" y2="${sel[1]}" class="hand"/><circle cx="120" cy="120" r="3.5" class="hand-dot"/>
+          <circle cx="${sel[0]}" cy="${sel[1]}" r="17" class="knob"/>`;
+    if (st.part === 'h') {
+      for (let i = 0; i < 12; i++) {
+        const [x1, y1] = pos(i, 96), [x2, y2] = pos(i, 62);
+        g += `<text x="${x1}" y="${y1}" class="n ${st.h === i ? 'on' : ''}">${String(i).padStart(2,'0')}</text>
+              <text x="${x2}" y="${y2}" class="n inner ${st.h === i + 12 ? 'on' : ''}">${i + 12}</text>`;
+      }
+    } else {
+      for (let i = 0; i < 12; i++) { const [x, y] = pos(i, 96); g += `<text x="${x}" y="${y}" class="n ${st.m === i*5 ? 'on' : ''}">${String(i*5).padStart(2,'0')}</text>`; }
+      if (st.m % 5) { const [x, y] = pos(st.m / 5, 96); g += `<circle cx="${x}" cy="${y}" r="3" class="hand-dot"/>`; }
+    }
+    svg.innerHTML = g;
+  }
+  function fromPointer(e, final){
+    const r = svg.getBoundingClientRect();
+    const dx = (e.clientX - r.left) / r.width * 240 - 120, dy = (e.clientY - r.top) / r.height * 240 - 120;
+    let a = Math.atan2(dy, dx) + Math.PI/2; if (a < 0) a += 2*Math.PI;
+    const idx = Math.round(a / (2*Math.PI) * 12) % 12, dist = Math.hypot(dx, dy);
+    if (st.part === 'h') st.h = dist < 79 ? idx + 12 : idx;
+    else st.m = (Math.round(a / (2*Math.PI) * 60 / 5) * 5) % 60;
+    autoDay(); draw();
+    if (final && st.part === 'h') { st.part = 'm'; setTimeout(draw, 120); }
+  }
+  let dragging = false;
+  svg.addEventListener('pointerdown', e => { dragging = true; svg.setPointerCapture(e.pointerId); fromPointer(e); });
+  svg.addEventListener('pointermove', e => { if (dragging) fromPointer(e); });
+  svg.addEventListener('pointerup', e => { if (dragging) { dragging = false; fromPointer(e, true); } });
+  back.addEventListener('click', e => {
+    if (e.target === back) return close();
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.day) { st.day = +b.dataset.day; st.dayTouched = true; draw(); }
+    else if (b.dataset.part) { st.part = b.dataset.part; draw(); }
+    else if (b.dataset.act === 'now') { const n = new Date(); st.day = dayStart(n); st.h = n.getHours(); st.m = n.getMinutes(); st.dayTouched = true; draw(); }
+    else if (b.dataset.act === 'cancel') close();
+    else if (b.dataset.act === 'ok') finish();
+  });
+  // Typing: digits fill HH then MM; Enter sets, Esc cancels, arrows move 5 min
+  function key(e){
+    if (e.key === 'Escape') { e.preventDefault(); return close(); }
+    if (e.key === 'Enter') { e.preventDefault(); return finish(); }
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault(); st.typed = (st.typed + e.key).slice(-4);
+      const v = st.typed.padStart(4, '0'), h = +v.slice(0, 2), m = +v.slice(2);
+      if (st.typed.length <= 2) { if (+st.typed < 24) { st.h = +st.typed; st.part = st.typed.length === 2 ? 'm' : 'h'; } }
+      else if (h < 24 && m < 60) { st.h = h; st.m = m; st.part = 'm'; }
+      autoDay(); draw(); return;
+    }
+    if (e.key === 'Backspace') { e.preventDefault(); st.typed = st.typed.slice(0, -1); return; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault(); const t = at(st.day, st.h, st.m) + (e.key === 'ArrowUp' ? 5 : -5)*MIN, d = new Date(t);
+      st.day = dayStart(t); st.h = d.getHours(); st.m = d.getMinutes(); draw();
+    }
+  }
+  document.addEventListener('keydown', key, true);
+  draw(); box.focus();
+}
+const tabsText = (id, mg = mgOf(id)) => `1 tablet (${mg} mg)`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+// ---------- actions ----------
+function addDose(id, t, mg){
+  const dose = { id: uid(), drug:id, t, mg };
+  doses.push(dose); save(); delete notified[id]; delete warned[id]; render();
+  return dose;
+}
+function warnText(dose){ const iss = problems(dose); return iss.length ? ` · Note: ${iss.join(' and ')}` : ''; }
+function take(id){
+  const np = nextPlan(id), usedPlan = np && np.t < Date.now() + 3*H ? np : null;
+  if (usedPlan) { plans = plans.filter(p => p !== usedPlan); savePlans(); }
+  alerts.delete(id); delete snoozeUntil[id];
+  const dose = addDose(id, Date.now(), mgOf(id));
+  const undo = () => {
+    doses = doses.filter(d => d.id !== dose.id); save();
+    if (usedPlan) { plans.push(usedPlan); savePlans(); }
+    delete foodNag[dose.id]; render();
+  };
+  if (id === 'ibu') {
+    toast(`Logged ibuprofen at ${fmtTime(dose.t)}${warnText(dose)}. Had something to eat?`, undo, [
+      { label:'Yes', fn: () => setFood(dose, true) },
+      { label:'Not yet', fn: () => setFood(dose, false) },
+    ]);
+  } else toast(`Logged paracetamol at ${fmtTime(dose.t)}${warnText(dose)}`, undo);
+}
+// Food with ibuprofen: "Not yet" sets a nudge 15 minutes later
+const foodNag = {};
+function setFood(dose, ate){
+  dose.food = ate; save();
+  if (ate) delete foodNag[dose.id];
+  else { foodNag[dose.id] = Date.now() + 15*MIN; toast("OK, I'll remind you to eat something in 15 minutes."); }
+  render();
+}
+function logPast(id, t, mg){
+  const dose = addDose(id, t, mg);
+  toast(`Logged ${DRUGS[id].name.toLowerCase()} at ${fmtDay(t)}${warnText(dose)}`, () => { doses = doses.filter(d => d.id !== dose.id); save(); render(); });
+}
+// Check a planned dose time against the rules (ignoring the plan being edited); suggest the earliest time that works
+function checkPlan(id, t, exceptId){
+  const base = doses.concat(plans.filter(p => p.id !== exceptId));
+  const trial = { id:'trial', drug:id, t, mg:mgOf(id) }, list = base.concat([trial]);
+  const bad = tt => { const l2 = base.concat([{ ...trial, t:tt }]);
+    return [...new Set(dosesOf(id, l2).filter(x => x.t >= tt && x.t < tt + 24*H).flatMap(x => problems(x, l2)))]; };
+  const issues = bad(t);
+  if (!issues.length) return { issues };
+  let alt = earliest(id, Math.max(Date.now(), t), base.filter(x => !(x.drug === id && x.t > t)));
+  alt = Math.ceil(alt / (5*MIN)) * 5*MIN;
+  for (let g = 0; g < 200 && bad(alt).length; g++) alt += 15*MIN;
+  return { issues, alt };
+}
+// Next free slot for a new plan: allowed by the rules and not while asleep
+function nextPlanSlot(id){
+  let t = Math.ceil((Date.now() + 5*MIN) / (5*MIN)) * 5*MIN;
+  for (let g = 0; g < 10; g++) {
+    t = Math.ceil(Math.max(t, earliest(id, t, doses.concat(plans))) / (5*MIN)) * 5*MIN;
+    t = shiftAwake(t);   // round first, so rounding can't land it inside sleep hours
+    if (!checkPlan(id, t).issues.length) return t;
+    t = checkPlan(id, t).alt;
+  }
+  return t;
+}
+function addPlan(id){
+  const t = nextPlanSlot(id), plan = { id: uid(), drug:id, t, mg:mgOf(id), user:true, planned:true };
+  plans.push(plan); savePlans(); render();
+  toast(`Planned ${DRUGS[id].name.toLowerCase()} for ${fmtDay(t)}`, () => { plans = plans.filter(p => p !== plan); savePlans(); render(); });
+}
+// Move a plan anywhere you like; rule problems are flagged on the row, not blocked
+function movePlan(plan, t){
+  if (!plan || !t) return render();
+  plan.t = t; savePlans(); delete notified[plan.drug]; delete warned[plan.drug]; render();
+}
+
+let toastTimer;
+// toast(message, undo?, [{label, fn}]?)
+function toast(msg, undo, actions = []){
+  const el = document.getElementById('toast');
+  const all = (undo ? [{ label:'Undo', fn:undo }] : []).concat(actions);
+  el.innerHTML = `<span>${msg}</span>${all.map((a, i) => `<button data-i="${i}">${a.label}</button>`).join('')}`;
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { all[+b.dataset.i].fn(); el.classList.remove('show'); });
+  el.classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), all.length > 1 ? 15000 : 8000);
+}
+
+// ---------- effect model ----------
+function curve(id, h){
+  if (h <= 0) return 0;
+  const { ka, ke } = DRUGS[id], tmax = Math.log(ka/ke)/(ka-ke);
+  return (Math.exp(-ke*h) - Math.exp(-ka*h)) / (Math.exp(-ke*tmax) - Math.exp(-ka*tmax));
+}
+const effectAt = (id, t, list) => list.reduce((s, d) => d.drug === id ? s + strength(id, d.mg) * curve(id, (t - d.t)/H) : s, 0);
+// Future doses if each is taken at its recommended time
+function projected(end){
+  const now = Date.now(), mine = plans.filter(p => p.t > now);
+  const sim = doses.concat(mine), out = mine.slice();
+  for (let i = 0; i < 30; i++) {
+    const c = ['para','ibu'].map(id => ({ id, t: recommended(id, now, sim) })).sort((a,b) => a.t - b.t)[0];
+    if (c.t > end) break;
+    const d = { drug:c.id, t:c.t, mg:mgOf(c.id), planned:true }; sim.push(d); out.push(d);
+  }
+  return out;
+}
+
+// ---------- chart ----------
+const C = { W:720, Ht:270, L:34, R:10, T:28, B:30 };
+let chartState = null;
+const svgEsc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function valuesAt(t, now, all){ const list = t <= now ? doses : all; return { p: effectAt('para', t, list), i: effectAt('ibu', t, list) }; }
+
+function renderNowVals(){
+  const el = document.getElementById('nowVals');
+  if (!doses.length) { el.innerHTML = ''; return; }
+  const now = Date.now(), p = effectAt('para', now, doses), i = effectAt('ibu', now, doses);
+  el.innerHTML = `<span class="muted">Now</span>
+    <span><span class="key" style="background:var(--para)"></span>${p.toFixed(2)}</span>
+    <span><span class="key" style="background:var(--ibu)"></span>${i.toFixed(2)}</span>`;
+}
+
+function renderChart(){
+  renderNowVals();
+  const svg = document.getElementById('chart'), { W, Ht, L, R, T, B } = C;
+  const now = Date.now(), start = now - 8*H, end = now + 16*H;
+  const x = t => L + (t - start) / (end - start) * (W - L - R);
+  if (!doses.length) {
+    svg.innerHTML = `<text x="${W/2}" y="${Ht/2}" text-anchor="middle" style="font-size:14px">Log a dose and its relief curve will appear here.</text>`;
+    chartState = null; return;
+  }
+  const all = doses.concat(projected(end));
+  const times = []; for (let t = start; t <= end; t += 5*MIN) times.push(t);
+  times.push(now); times.sort((a,b) => a - b);
+  const pts = times.map(t => ({ t, ...valuesAt(t, now, all) }));
+  const past = pts.filter(p => p.t <= now), fut = pts.filter(p => p.t >= now);
+
+  const peak = Math.max(...pts.map(p => p.p + p.i));
+  const step = peak > 3 ? 1 : 0.5;
+  const maxY = Math.max(1.5, Math.ceil(peak * 1.12 / step) * step);
+  const y = v => Ht - B - v / maxY * (Ht - T - B);
+  const P = (arr, f) => arr.map(p => `${x(p.t).toFixed(1)},${y(f(p)).toFixed(1)}`);
+  const area = (arr, lo, hi) => 'M' + P(arr, hi).join('L') + 'L' + P(arr, lo).reverse().join('L') + 'Z';
+  const line = (arr, f) => 'M' + P(arr, f).join('L');
+  const top = p => p.p + p.i, bot = p => p.p, zero = () => 0;
+
+  let g = `<defs><clipPath id="clip"><rect x="${L}" y="${T-4}" width="${W-L-R}" height="${Ht-T-B+4}"/></clipPath></defs>`;
+  // night bands 22:00–07:00
+  const d0 = new Date(start); d0.setHours(0,0,0,0); d0.setDate(d0.getDate()-1);
+  for (let d = new Date(d0); d.getTime() < end; d.setDate(d.getDate()+1)) {
+    const [a, b] = sleepSpan(d);
+    const a2 = Math.max(a, start), b2 = Math.min(b, end);
+    if (b2 > a2) {
+      g += `<rect x="${x(a2)}" y="${T}" width="${x(b2)-x(a2)}" height="${Ht-T-B}" style="fill:var(--night)"/>`;
+      if (x(b2) - x(a2) > 40) g += `<text x="${x(a2)+6}" y="${T+12}" style="font-size:10px">Asleep</text>`;
+    }
+  }
+  // horizontal gridlines + y labels (hairline, solid, recessive)
+  for (let v = step; v <= maxY + 1e-9; v += step)
+    g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--grid)" stroke-width="1"/>
+          <text x="${L-6}" y="${y(v)+3.5}" text-anchor="end">${v.toFixed(1)}</text>`;
+  g += `<text x="${L-6}" y="${y(0)+3.5}" text-anchor="end">0</text>`;
+  // time axis
+  const t0 = new Date(start); t0.setMinutes(0,0,0); t0.setHours(Math.ceil(t0.getHours()/3)*3);
+  for (let t = t0.getTime(); t <= end; t += 3*H)
+    g += `<line x1="${x(t)}" x2="${x(t)}" y1="${y(0)}" y2="${y(0)+4}" style="stroke:var(--axis)"/>
+          <text x="${x(t)}" y="${Ht-B+17}" text-anchor="middle" style="${new Date(t).getHours() === 0 ? 'fill:var(--ink);font-weight:600' : ''}">${new Date(t).getHours() === 0 ? fmtDate(t) : fmtTime(t)}</text>`;
+  // data
+  g += `<g clip-path="url(#clip)">
+    <path d="${area(past, zero, bot)}" style="fill:var(--para)" fill-opacity=".16"/>
+    <path d="${area(past, bot, top)}" style="fill:var(--ibu)" fill-opacity=".16"/>
+    <path d="${area(fut, zero, bot)}" style="fill:var(--para)" fill-opacity=".07"/>
+    <path d="${area(fut, bot, top)}" style="fill:var(--ibu)" fill-opacity=".07"/>
+    <path d="${line(past, bot)}" fill="none" style="stroke:var(--card)" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${line(past, bot)}" fill="none" style="stroke:var(--para)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${line(past, top)}" fill="none" style="stroke:var(--ibu)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${line(fut, bot)}" fill="none" style="stroke:var(--para)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
+    <path d="${line(fut, top)}" fill="none" style="stroke:var(--ibu)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
+  </g>`;
+  g += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--axis)" stroke-width="1"/>`;
+  // now marker
+  g += `<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${y(0)}" style="stroke:var(--ink)" stroke-width="1" opacity=".45"/>
+        <rect x="${x(now)-17}" y="${T-20}" width="34" height="17" rx="8.5" style="fill:var(--btn)"/>
+        <text x="${x(now)}" y="${T-8}" text-anchor="middle" style="fill:var(--btn-ink);font-size:10px;font-weight:600">Now</text>`;
+  // dose markers on the baseline, with a 2px surface ring
+  for (const d of all) {
+    if (d.t < start || d.t > end) continue;
+    const r = d.mg >= 2*DRUGS[d.drug].tabMg ? 5 : 4;
+    if (d.user) {
+      g += `<line x1="${x(d.t)}" x2="${x(d.t)}" y1="${T+6}" y2="${y(0)}" style="stroke:var(--${d.drug})" stroke-width="1" stroke-dasharray="2 3" opacity=".7"/>
+            <circle cx="${x(d.t)}" cy="${y(0)}" r="${r+2}" style="fill:var(--card)"/>
+            <circle cx="${x(d.t)}" cy="${y(0)}" r="${r}" style="fill:var(--card);stroke:var(--${d.drug})" stroke-width="2.5"/>
+            <circle cx="${x(d.t)}" cy="${y(0)}" r="1.5" style="fill:var(--${d.drug})"/>`;
+      continue;
+    }
+    g += d.planned
+      ? `<circle cx="${x(d.t)}" cy="${y(0)}" r="${r-0.5}" style="fill:var(--card);stroke:var(--${d.drug})" stroke-width="1.5" opacity=".55"/>`
+      : `<circle cx="${x(d.t)}" cy="${y(0)}" r="${r+2}" style="fill:var(--card)"/><circle cx="${x(d.t)}" cy="${y(0)}" r="${r}" style="fill:var(--${d.drug})"/>`;
+  }
+  // hover layer
+  g += `<g id="hover" visibility="hidden">
+    <line id="hLine" y1="${T}" y2="${y(0)}" style="stroke:var(--muted)" stroke-width="1"/>
+    <circle id="hP" r="4" style="fill:var(--para);stroke:var(--card)" stroke-width="2"/>
+    <circle id="hI" r="4" style="fill:var(--ibu);stroke:var(--card)" stroke-width="2"/></g>`;
+  svg.innerHTML = g;
+  chartState = { start, end, all, x, y };
+}
+(function chartHover(){
+  const svg = document.getElementById('chart'), tip = document.getElementById('tip'), wrap = document.getElementById('chartWrap');
+  function move(e){
+    if (!chartState) return;
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * C.W;
+    const t = chartState.start + (vx - C.L) / (C.W - C.L - C.R) * (chartState.end - chartState.start);
+    if (t < chartState.start || t > chartState.end) return leave();
+    const now = Date.now(), { p, i } = valuesAt(t, now, chartState.all), { y } = chartState;
+    document.getElementById('hover').setAttribute('visibility', 'visible');
+    const hl = document.getElementById('hLine'); hl.setAttribute('x1', vx); hl.setAttribute('x2', vx);
+    const hp = document.getElementById('hP'); hp.setAttribute('cx', vx); hp.setAttribute('cy', y(p));
+    const hi = document.getElementById('hI'); hi.setAttribute('cx', vx); hi.setAttribute('cy', y(p + i));
+    const near = chartState.all.filter(d => Math.abs(d.t - t) < 20*MIN).sort((a,b) => Math.abs(a.t-t) - Math.abs(b.t-t))[0];
+    tip.innerHTML = `<div class="r"><b>${fmtDay(t)}</b><span class="muted" style="font-weight:400">${t > now ? 'planned' : ''}</span></div><hr>
+      <div class="r"><span><span class="key" style="background:var(--para)"></span>Paracetamol</span><span>${p.toFixed(2)}</span></div>
+      <div class="r"><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen</span><span>${i.toFixed(2)}</span></div>
+      <div class="r"><span class="muted">Combined</span><span>${(p+i).toFixed(2)}</span></div>` +
+      (near ? `<hr><div class="muted">${near.user ? 'Your plan:' : near.planned ? 'Suggested:' : 'Took'} ${DRUGS[near.drug].name.toLowerCase()} ${near.mg} mg at ${fmtTime(near.t)}</div>` : '');
+    tip.style.display = 'block';
+    const px = (vx / C.W) * wrap.clientWidth;
+    const left = px + 14 + tip.offsetWidth > wrap.clientWidth ? px - 14 - tip.offsetWidth : px + 14;
+    tip.style.left = Math.max(0, left) + 'px';
+    tip.style.top = '6px';
+  }
+  function leave(){ tip.style.display = 'none'; document.getElementById('hover')?.setAttribute('visibility', 'hidden'); }
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', leave);
+
+  // Click/tap the chart: plan a dose at that time (or log one, if it's in the past)
+  const pop = document.getElementById('chartPop');
+  const closePop = () => { pop.hidden = true; };
+  svg.addEventListener('click', e => {
+    if (!chartState) return;
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * C.W;
+    let t = chartState.start + (vx - C.L) / (C.W - C.L - C.R) * (chartState.end - chartState.start);
+    if (t < chartState.start || t > chartState.end) return closePop();
+    t = Math.round(t / (15*MIN)) * 15*MIN;
+    const future = t > Date.now();
+    const btn = id => {
+      const iss = future ? checkPlan(id, t).issues : [];
+      return `<button data-drug="${id}" title="${iss.join('; ')}"><span class="key" style="background:var(--${id})"></span>${future ? 'Plan' : 'Log'} ${DRUGS[id].name.toLowerCase()}${iss.length ? ' <span class="flag">!</span>' : ''}</button>`;
+    };
+    pop.innerHTML = `<div class="pop-head"><b>${fmtDay(t)}</b>${asleepAt(t) ? ' <span class="muted small">in sleep hours</span>' : ''}<button class="del" data-close title="Close">✕</button></div>
+      <div class="pop-btns">${btn('para')}${btn('ibu')}</div>
+      ${future ? '' : '<div class="muted small">This time is in the past, so it will be logged as taken.</div>'}`;
+    pop.hidden = false; tip.style.display = 'none';
+    const px = (vx / C.W) * wrap.clientWidth;
+    pop.style.left = Math.max(0, Math.min(px - pop.offsetWidth / 2, wrap.clientWidth - pop.offsetWidth)) + 'px';
+    pop.querySelector('[data-close]').onclick = closePop;
+    pop.querySelectorAll('[data-drug]').forEach(b => b.onclick = () => {
+      const id = b.dataset.drug; closePop();
+      if (future) {
+        const plan = { id: uid(), drug:id, t, mg:mgOf(id), user:true, planned:true };
+        plans.push(plan); savePlans(); delete notified[id]; delete warned[id]; render();
+        toast(`Planned ${DRUGS[id].name.toLowerCase()} for ${fmtDay(t)}${warnText(plan)}`, () => { plans = plans.filter(p => p !== plan); savePlans(); render(); });
+      } else logPast(id, t, mgOf(id));
+    });
+  });
+  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && e.target !== svg && !svg.contains(e.target)) closePop(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+})();
+
+// ---------- UI ----------
+function renderDrug(id){
+  const d = DRUGS[id], now = Date.now(), s = status(id, now), el = document.getElementById('card-'+id);
+  let badge = '', when, sub;
+  if (s.state === 'due') {
+    badge = `<span class="badge good"><i></i>Due</span>`;
+    when = 'Now'; sub = s.last ? `Last taken ${fmtDay(s.last.t)}` : 'No doses yet';
+    if (nextPlan(id) && nextPlan(id).t > now + 5*MIN) sub = `Planned for ${fmtDay(nextPlan(id).t)}`;
+  } else if (s.state === 'early') {
+    badge = `<span class="badge warn"><i></i>Early OK</span>`;
+    when = fmtWhen(s.rec); sub = `Due in ${fmtLeft(s.rec - now)}`;
+    if (nextPlan(id)) sub = `Planned for ${fmtDay(nextPlan(id).t)}`;
+  } else {
+    if (s.capBound) badge = `<span class="badge crit"><i></i>24 h limit</span>`;
+    when = fmtWhen(s.early); sub = `Earliest, in ${fmtLeft(s.early - now)}`;
+    if (nextPlan(id)) sub += ` · planned ${fmtDay(nextPlan(id).t)}`;
+  }
+  if (snoozeUntil[id]) sub = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
+  const span = s.last ? s.rec - s.last.t : 1;
+  const prog = s.last ? Math.min(1, (now - s.last.t) / span) : 1;
+  const mark = s.last && s.rec > s.early ? Math.min(1, (s.early - s.last.t) / span) : null;
+  el.innerHTML = `
+    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${d.tabMg} mg${id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
+    <div class="when num">${when}</div>
+    <div class="small muted">${sub}</div>
+    <div class="bar"><i style="width:${Math.round(prog*100)}%"></i>${mark != null ? `<b style="left:${(mark*100).toFixed(1)}%" title="Earliest allowed"></b>` : ''}</div>
+    <div class="foot">
+      <span class="small muted num">${s.doseCount} of ${d.maxDoses} in 24 h</span>
+      <button class="take">Took it</button>
+    </div>`;
+  el.querySelector('.take')?.addEventListener('click', () => take(id));
+}
+
+function ring(frac, id){
+  const r = 25, c = 2*Math.PI*r;
+  return `<svg class="ring" viewBox="0 0 58 58"><circle cx="29" cy="29" r="${r}" fill="none" style="stroke:var(--soft)" stroke-width="5"/>
+    <circle cx="29" cy="29" r="${r}" fill="none" style="stroke:var(--${id})" stroke-width="5" stroke-linecap="round"
+      stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 29 29)"/></svg>`;
+}
+function renderHero(){
+  const now = Date.now(), el = document.getElementById('hero');
+  if (!doses.length && !plans.length) {
+    el.innerHTML = `<div><div class="eyebrow">Getting started</div><div class="big">Start with paracetamol</div>
+      <div class="muted small">Take one now and tap "Took it". The app will time the ibuprofen to kick in as the paracetamol starts to fade.</div></div>`;
+    return;
+  }
+  const item = id => {
+    const s = status(id, now), plan = nextPlan(id), t = plan ? plan.t : s.rec, due = t <= now;
+    const what = plan ? 'planned' : (s.state === 'early' ? 'early OK now' : s.last ? 'recommended' : '');
+    return `<div class="next-item">
+      <div class="small"><span class="key" style="background:var(--${id})"></span>${DRUGS[id].name}</div>
+      <div class="big num">${due ? 'Now' : fmtTime(t)}</div>
+      <div class="muted small">${due ? (plan ? 'Planned dose is due' : 'Due') : `${fmtDate(t)} · in ${fmtLeft(t - now)}`}${what && !due ? ` · ${what}` : ''}${!due && !plan && s.early > now && s.early < t ? ` · earliest ${fmtTime(s.early)}` : ''}</div>
+    </div>`;
+  };
+  el.innerHTML = `<div style="width:100%"><div class="eyebrow">Next doses</div><div class="next-grid">${item('para')}${item('ibu')}</div></div>`;
+}
+
+function renderLog(){
+  const now = Date.now(), rows = doses.filter(d => d.t > now - 24*H).sort((a,b) => b.t - a.t);
+  document.getElementById('totals').innerHTML = rows.length ? ['para','ibu'].map(id => {
+    const w = windowAt(dosesOf(id), now), d = DRUGS[id], mg = w.reduce((s,x) => s + x.mg, 0);
+    const over = w.length > d.maxDoses || mg > d.maxMg;
+    return `<span class="num" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${w.length}/${d.maxDoses}</span>`;
+  }).join('') : '';
+  const tb = document.getElementById('log');
+  if (editing(tb)) return;
+  tb.innerHTML = rows.length ? rows.map(d => {
+    const issues = problems(d), odd = d.mg !== DRUGS[d.drug].tabMg;
+    return `<tr>
+      <td><span class="key" style="background:var(--${d.drug})"></span>${DRUGS[d.drug].name}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
+      <td style="text-align:right">${dtPicker(d.t, d.id, -2, 0, 'past')}</td>
+      <td style="width:1%"><button class="del" data-id="${d.id}" title="Delete">✕</button></td></tr>`; }).join('')
+    : '<tr><td class="muted small">Nothing logged yet.</td></tr>';
+  onDt(tb, (id, t) => {
+    const d = doses.find(x => x.id === id);
+    if (!t || t > Date.now()) { toast("That time is in the future. Pick when you actually took it."); return render(); }
+    d.t = t; save(); delete notified[d.drug]; delete warned[d.drug]; render();
+  });
+  tb.querySelectorAll('.food').forEach(b => b.onclick = () => { const d = doses.find(x => x.id === b.dataset.id); d.food = !d.food; delete foodNag[d.id]; save(); render(); });
+  tb.querySelectorAll('.del').forEach(b => b.onclick = () => {
+    const removed = doses.find(d => d.id === b.dataset.id);
+    doses = doses.filter(d => d.id !== b.dataset.id); save(); render();
+    toast(`Deleted ${DRUGS[removed.drug].name.toLowerCase()} at ${fmtDay(removed.t)}`, () => { doses.push(removed); save(); render(); });
+  });
+}
+
+function renderPlans(){
+  const el = document.getElementById('planList');
+  if (editing(el)) return;   // don't redraw mid-edit
+  const list = doses.concat(plans);
+  el.innerHTML = plans.length ? `<table class="plan-table"><tbody>${plans.slice().sort((a,b) => a.t - b.t).map(p => {
+    const issues = problems(p, list), past = p.t < Date.now();
+    return `<tr>
+      <td><span class="key" style="background:var(--${p.drug})"></span>${DRUGS[p.drug].name}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}${past ? ' <span class="muted small">due</span>' : ''}</td>
+      <td class="nudge-cell">
+        <button class="nudge" data-id="${p.id}" data-d="-15" title="15 min earlier">−15</button>
+        ${dtPicker(p.t, p.id, 0, 2)}
+        <button class="nudge" data-id="${p.id}" data-d="15" title="15 min later">+15</button></td>
+      <td style="width:1%"><button class="del" data-id="${p.id}" title="Remove from plan">✕</button></td></tr>`;
+  }).join('')}</tbody></table>` : '<div class="small muted empty-plan">No plans yet.</div>';
+  const byId = id => plans.find(p => p.id === id);
+  onDt(el, (id, t) => movePlan(byId(id), t));
+  el.querySelectorAll('.nudge').forEach(b => b.onclick = () => { const p = byId(b.dataset.id); movePlan(p, p.t + (+b.dataset.d)*MIN); });
+  el.querySelectorAll('.del').forEach(b => b.onclick = () => {
+    const p = byId(b.dataset.id); plans = plans.filter(x => x !== p); savePlans(); render();
+    toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
+  });
+}
+function render(){ prunePlans(); renderAlerts(); renderPlans(); renderHero(); renderDrug('para'); renderDrug('ibu'); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+
+// ---------- theme ----------
+const themeBtn = document.getElementById('themeBtn');
+function paintThemeBtn(){
+  const t = document.documentElement.dataset.theme || 'auto';
+  themeBtn.textContent = { auto:'◐', light:'☀', dark:'☾' }[t];
+  themeBtn.title = `Theme: ${t} (click to change)`;
+}
+themeBtn.onclick = () => {
+  const order = ['auto','light','dark'], cur = document.documentElement.dataset.theme || 'auto';
+  const nxt = order[(order.indexOf(cur)+1) % 3];
+  if (nxt === 'auto') { delete document.documentElement.dataset.theme; localStorage.removeItem(THEME_KEY); }
+  else { document.documentElement.dataset.theme = nxt; localStorage.setItem(THEME_KEY, nxt); }
+  paintThemeBtn(); render();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+paintThemeBtn();
+
+// ---------- reminders ----------
+const alerts = new Set(), snoozeUntil = {};
+const SNOOZE_MIN = 15;
+function snooze(id){
+  snoozeUntil[id] = Date.now() + SNOOZE_MIN*MIN; alerts.delete(id);
+  toast(`Snoozed ${DRUGS[id].name.toLowerCase()} until ${fmtTime(snoozeUntil[id])}`, () => { delete snoozeUntil[id]; alerts.add(id); render(); });
+  render();
+}
+function renderAlerts(){
+  const el = document.getElementById('alertBar'), now = Date.now();
+  for (const id of [...alerts]) if (dueTime(id) > now) alerts.delete(id);   // no longer due (e.g. logged in history)
+  el.hidden = !alerts.size;
+  el.innerHTML = [...alerts].map(id => `
+    <div class="alert">
+      <span class="pulse" style="background:var(--${id})"></span>
+      <div class="alert-text"><b>${DRUGS[id].name} is due</b><span class="muted small">${tabsText(id)}${id === 'ibu' ? ' with food' : ''}</span></div>
+      <button class="take" data-take="${id}">Took it</button>
+      <button data-snooze="${id}">Snooze ${SNOOZE_MIN} min</button>
+      <button class="del" data-dismiss="${id}" title="Dismiss">✕</button>
+    </div>`).join('');
+  el.querySelectorAll('[data-take]').forEach(b => b.onclick = () => take(b.dataset.take));
+  el.querySelectorAll('[data-snooze]').forEach(b => b.onclick = () => snooze(b.dataset.snooze));
+  el.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () => { alerts.delete(b.dataset.dismiss); render(); });
+}
+
+let notified = {}, warned = {};
+function beep(){
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .3].forEach((s, k) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = k ? 1046 : 784; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.0001, ctx.currentTime+s);
+      g.gain.exponentialRampToValueAtTime(.25, ctx.currentTime+s+.02);
+      g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime+s+.5);
+      o.start(ctx.currentTime+s); o.stop(ctx.currentTime+s+.55);
+    });
+  } catch {}
+}
+// Uses the service worker when installed/served (allows buttons on the notification), plain Notification otherwise
+async function notify(title, body, tag, actions = [], data = {}){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag, icon:'icon-192.png', badge:'icon-192.png', renotify:true, requireInteraction: actions.length > 0, data };
+  try {
+    const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration());
+    if (reg) return reg.showNotification(title, { ...opts, actions });
+  } catch {}
+  const n = new Notification(title, opts);
+  n.onclick = () => { window.focus(); n.close(); };
+}
+// What a notification button does, whether the app was open or just got opened by it
+function handleNoteAction({ action, drug, doseId }){
+  if (action === 'take' && DRUGS[drug]) take(drug);
+  else if (action === 'snooze' && DRUGS[drug]) snooze(drug);
+  else if (action === 'ate') { const d = doses.find(x => x.id === doseId); if (d) setFood(d, true); }
+}
+function remind(id){
+  beep();
+  document.title = `⏰ ${DRUGS[id].name} due`;
+  document.getElementById('card-'+id).classList.add('flash');
+  alerts.add(id);
+  notify(`${DRUGS[id].name} is due now`, `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}.`, 'dose-'+id,
+    [{ action:'take', title:'Took it' }, { action:'snooze', title:`Snooze ${SNOOZE_MIN} min` }], { drug:id });
+}
+function preRemind(id, due){
+  beep();
+  document.title = `🔔 ${DRUGS[id].name} in ${LEAD_MIN} min`;
+  notify(`${DRUGS[id].name} in ${LEAD_MIN} minutes`, `At ${fmtTime(due)}: ${tabsText(id)}${id === 'ibu' ? '. Have something to eat ready' : ''}.`, 'soon-'+id);
+}
+function tick(){
+  const now = Date.now(); let anyDue = false, anySoon = false;
+  for (const id of Object.keys(DRUGS)) {
+    if (!dosesOf(id).length && !nextPlan(id)) continue;
+    const due = dueTime(id);   // your plan if set, otherwise the recommended time
+    if (due <= now) {
+      anyDue = true;
+      if (snoozeUntil[id]) { if (now >= snoozeUntil[id]) { delete snoozeUntil[id]; remind(id); } continue; }
+      if (notified[id] !== due) { notified[id] = due; warned[id] = due; remind(id); }
+    }
+    else if (due - now <= LEAD_MIN*MIN) { anySoon = true; if (warned[id] !== due) { warned[id] = due; preRemind(id, due); } }
+  }
+  for (const [doseId, at] of Object.entries(foodNag)) if (now >= at) {
+    delete foodNag[doseId]; beep();
+    notify('Eat something with your ibuprofen', 'A snack or a glass of milk helps protect your stomach.', 'food', [{ action:'ate', title:'Done' }], { doseId });
+    toast('Reminder: eat something with your ibuprofen.', null, [{ label:'Done', fn: () => { const d = doses.find(x => x.id === doseId); if (d) setFood(d, true); } }]);
+  }
+  if (!anyDue && !anySoon) {   // tab title shows the next dose
+    const k = dueTime('para') <= dueTime('ibu') ? 'para' : 'ibu';
+    document.title = doses.length ? `${DRUGS[k].name} ${fmtTime(dueTime(k))} · Pain relief` : 'Pain relief timer';
+  }
+  render();
+}
+function updateNotifyState(){
+  const s = document.getElementById('notifyState');
+  if (!('Notification' in window)) { s.textContent = 'This browser has no notifications; you\'ll get the sound and tab title only.'; return; }
+  s.textContent = { granted:'Notifications on.', denied:'Blocked in browser settings; you\'ll get the sound and tab title only.', default:'Not turned on yet.' }[Notification.permission];
+}
+document.getElementById('testNotifyBtn').onclick = async () => {
+  if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+  updateNotifyState(); beep();
+  if ('Notification' in window && Notification.permission === 'granted') {
+    notify('Test notification', 'Dose reminders are working. Due-dose reminders have Took it and Snooze buttons.', 'test');
+    toast('Test notification sent');
+  } else toast('Notifications are off, so you\'ll only get the sound and tab title. Allow them in your browser\'s site settings.');
+};
+
+// ---------- add / backup / clear ----------
+const resetPast = () => { const el = document.getElementById('pastDt'); el.innerHTML = dtPicker(Date.now(), 'past', -2, 0, 'past'); onDt(el, () => {}); };
+resetPast();
+document.getElementById('pastAdd').onclick = () => {
+  const t = readDt(document.querySelector('#pastDt .dt')), id = document.getElementById('pastDrug').value;
+  if (!t || t > Date.now()) { toast('Pick a time in the past.'); return; }
+  logPast(id, t, mgOf(id)); resetPast();
+};
+document.querySelectorAll('.add-plan').forEach(b => b.onclick = () => addPlan(b.dataset.drug));
+const sf = document.getElementById('sleepFrom'), st = document.getElementById('sleepTo');
+sf.value = sleep.from; st.value = sleep.to;
+sf.onchange = st.onchange = () => {
+  if (!sf.value || !st.value) return;
+  sleep = { from: sf.value, to: st.value }; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep));
+  notified = {}; warned = {}; render();
+};
+document.getElementById('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ doses, plans: plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})), sleep }, null, 1)], { type:'application/json' }));
+  a.download = `pain-relief-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
+};
+document.getElementById('importBtn').onclick = () => document.getElementById('importFile').click();
+document.getElementById('importFile').onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(data.doses)) throw 0;
+    localStorage.setItem(KEY, JSON.stringify(data.doses)); doses = load();
+    if (Array.isArray(data.plans)) { plans = data.plans.filter(d => DRUGS[d.drug]).map(d => ({ ...d, mg: mgOf(d.drug), user:true, planned:true })); savePlans(); }
+    if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
+    render(); toast(`Restored ${plural(doses.length, 'dose')}`);
+  } catch { alert("That file doesn't look like a backup from this app."); }
+  e.target.value = '';
+};
+document.getElementById('clearBtn').onclick = () => { if (confirm('Delete all logged doses?')) { doses = []; save(); render(); } };
+window.addEventListener('storage', e => { if (e.key === KEY) { doses = load(); render(); } });   // keep tabs in sync
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });       // catch up after sleep
+
+// ---------- phone reminders via ntfy ----------
+// ntfy.sh refuses posts from web pages, so the app sends its upcoming reminders to a tiny relay (relay/worker.js),
+// which keeps them and sends each to ntfy.sh on time. Every send replaces the whole schedule, so changes and cancellations are instant.
+const RELAY_URL = '__RELAY_URL__';
+const NTFY_KEY = 'painTimer.ntfy.v1', NTFY_SENT = 'painTimer.ntfy.sent';
+let phone = (() => { try { return JSON.parse(localStorage.getItem(NTFY_KEY)) || { on:false, topic:'' }; } catch { return { on:false, topic:'' }; } })();
+const newTopic = () => 'ptimer-' + [...crypto.getRandomValues(new Uint8Array(20))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+function phoneItems(){
+  const now = Date.now(), items = [];
+  for (const id of Object.keys(DRUGS)) {
+    const due = (dosesOf(id).length || nextPlan(id)) ? dueTime(id) : null, name = DRUGS[id].name, food = id === 'ibu' ? ' with food' : '';
+    if (due == null) continue;
+    const slots = [
+      ['pre', due - LEAD_MIN*MIN, `${name} in ${LEAD_MIN} min`, `At ${fmtTime(due)}: ${tabsText(id)}${food}.`, 3, true],
+      ['due', due, `${name} is due`, `${tabsText(id)}${food}. Log it in the app when you take it.`, 4, false],
+      ['again', due + 20*MIN, `${name} still due?`, `It was due at ${fmtTime(due)}. Log it in the app, or skip if you've decided not to take it.`, 3, true],
+    ];
+    for (const [k, at, title, message, priority, quietInSleep] of slots) {
+      const seq = `${id}-${k}`;
+      if (at < now + 20e3 || (quietInSleep && asleepAt(at))) continue;   // passed, or would wake you
+      items.push({ seq, at: Math.round(at / 1000), title, message, priority, tags: [id === 'para' ? 'large_blue_circle' : 'large_orange_circle'] });
+    }
+  }
+  return items;
+}
+const setPhoneState = t => { const el = document.getElementById('phoneState'); if (el) el.textContent = t; };
+async function relay(items){
+  const r = await fetch(RELAY_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ topic: phone.topic, items }) });
+  if (!r.ok) throw new Error('relay ' + r.status);
+  return r.json();
+}
+let phoneTimer = null, phoneBusy = false;
+function syncPhone(force){
+  if (!phone.on || !phone.topic || RELAY_URL.startsWith('__')) return;
+  const items = phoneItems(), sig = JSON.stringify(items);
+  if (!force && sig === localStorage.getItem(NTFY_SENT)) return;
+  clearTimeout(phoneTimer);
+  phoneTimer = setTimeout(async () => {   // wait for edits to settle before sending
+    if (phoneBusy) return; phoneBusy = true;
+    try { await relay(items); localStorage.setItem(NTFY_SENT, sig); setPhoneState(`Phone reminders up to date (${fmtTime(Date.now())}).`); }
+    catch { setPhoneState("Couldn't reach the reminder relay. It will try again shortly."); }
+    finally { phoneBusy = false; }
+  }, 1500);
+}
+function paintPhone(){
+  document.getElementById('phoneOn').checked = phone.on;
+  document.getElementById('phoneBox').hidden = !phone.on;
+  document.getElementById('phoneTopic').textContent = phone.topic;
+  if (RELAY_URL.startsWith('__')) setPhoneState('The reminder relay isn\'t set up yet.');
+}
+document.getElementById('phoneOn').onchange = async e => {
+  if (e.target.checked) { phone = { on:true, topic: phone.topic || newTopic() }; localStorage.removeItem(NTFY_SENT); }
+  else {
+    try { await relay([]); } catch {}   // empty schedule = cancel everything
+    phone.on = false; localStorage.removeItem(NTFY_SENT); setPhoneState('Phone reminders off.');
+  }
+  localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); paintPhone(); syncPhone(true);
+};
+document.getElementById('phoneCopy').onclick = async () => { try { await navigator.clipboard.writeText(phone.topic); toast('Topic copied'); } catch { toast('Select the topic and copy it'); } };
+document.getElementById('phoneTest').onclick = async () => {
+  try { await relay([{ seq:'test', now:true, title:'Test from Pain relief timer', message:'Phone reminders are working.', priority:3, tags:['white_check_mark'] }]); toast('Test sent. It should appear in ntfy within a few seconds.'); }
+  catch { toast("Couldn't reach the reminder relay."); }
+};
+paintPhone();
+
+// ---------- bring over data from an older copy (import.json next to the app, used once) ----------
+fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
+  if (!data?.id || localStorage.getItem('painTimer.imported') === data.id) return;
+  let added = 0;
+  for (const d of data.doses || []) {
+    if (!DRUGS[d.drug] || doses.some(x => x.drug === d.drug && Math.abs(x.t - d.t) < 30*MIN)) continue;   // already have it
+    doses.push({ id: d.id, drug: d.drug, t: d.t, mg: d.mg }); added++;
+  }
+  if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
+  save(); localStorage.setItem('painTimer.imported', data.id); render();
+  toast(`Brought over your old history${added ? ` (${plural(added, 'new dose')})` : ''} and sleep hours`);
+}).catch(() => {});
+
+// ---------- install as an app ----------
+let swReg = null, installPrompt = null;
+const installBtn = document.getElementById('installBtn');
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'notification') handleNoteAction(e.data); });
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
+installBtn.onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; installBtn.hidden = true;
+};
+window.addEventListener('appinstalled', () => { installBtn.hidden = true; toast('Installed. Open it from the Start menu or taskbar.'); });
+// opened from a notification button while the app was closed
+{ const q = new URLSearchParams(location.search);
+  if (q.get('action')) { history.replaceState(null, '', location.pathname); setTimeout(() => handleNoteAction({ action:q.get('action'), drug:q.get('drug'), doseId:q.get('dose') }), 300); } }
+
+tick();
+setInterval(tick, 15e3);
+</script>
+</body>
+</html>
