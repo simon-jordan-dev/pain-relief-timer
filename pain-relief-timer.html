@@ -102,6 +102,13 @@
   .relief-scale { position:relative; height:16px; margin-top:2px; font-size:.72rem; color:var(--muted); }
   .relief-scale span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
   .relief-scale span.on { color:var(--ink); font-weight:600; }
+  .pain-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+  .pain-row .lbl { font-size:.84rem; font-weight:600; }
+  .pain-btns { display:flex; gap:4px; flex-wrap:wrap; }
+  .pain-btns button { width:32px; height:32px; padding:0; border-radius:8px; font-size:.85rem; font-variant-numeric:tabular-nums; }
+  .pain-btns button.on { background:var(--btn); color:var(--btn-ink); font-weight:700; }
+  .pain-note { font-size:.8rem; color:var(--muted); }
+  .pain-score { display:inline-block; min-width:22px; padding:0 6px; border-radius:6px; background:var(--soft); font-weight:650; text-align:center; font-variant-numeric:tabular-nums; }
   .relief-key { display:flex; gap:14px; font-size:.78rem; color:var(--muted); margin-top:4px; font-variant-numeric:tabular-nums; }
   .med { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
   .med:last-child { border-bottom:0; padding-bottom:0; }
@@ -170,6 +177,7 @@
   .chip { display:inline-flex; align-items:center; gap:8px; padding:5px 6px 5px 10px; border-radius:999px; border:1px solid var(--line);
           font-size:.84rem; font-variant-numeric:tabular-nums; }
   .chip button { background:none; padding:0 6px; color:var(--muted); font-size:.85rem; }
+  .legend .pain-key { width:auto; height:auto; padding:0 4px; font-style:normal; font-size:.7rem; font-weight:650; color:var(--ink); background:var(--card); box-shadow:inset 0 0 0 1px var(--axis); border-radius:4px; }
   .legend .dash { width:16px; height:0; border-radius:0; border-top:2px dashed var(--muted); vertical-align:3px; }
 
   table { width:100%; border-collapse:collapse; }
@@ -244,6 +252,7 @@
       <span><i class="dash"></i>Future</span>
       <span><i class="ring-key"></i>Your plan</span>
       <span><i class="ring-key faint"></i>Suggested</span>
+      <span><i class="pain-key">5</i>Pain score</span>
     </div>
     <div class="planner">
       <div class="row" style="justify-content:space-between">
@@ -322,8 +331,8 @@ const MEDS = {
 };
 const isMed = id => !!MEDS[id];
 const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
-const nameOf = id => (DRUGS[id] || MEDS[id])?.name ?? id;
-const nameIn = id => MEDS[id]?.inText ?? nameOf(id).toLowerCase();
+const nameOf = id => id === 'pain' ? 'Pain' : (DRUGS[id] || MEDS[id])?.name ?? id;
+const nameIn = id => id === 'pain' ? 'pain score' : MEDS[id]?.inText ?? nameOf(id).toLowerCase();
 const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
 // Doses spread over the waking day: ideally every 24/perDay h, but the day's last dose comes no later
 // than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
@@ -362,7 +371,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6
 let doses = load();
 function load(){
   try {
-    return (JSON.parse(localStorage.getItem(KEY)) || []).filter(d => (DRUGS[d.drug] || MEDS[d.drug]) && typeof d.t === 'number').map((d, i) => ({
+    return (JSON.parse(localStorage.getItem(KEY)) || []).filter(d => (DRUGS[d.drug] || MEDS[d.drug] || d.drug === 'pain') && typeof d.t === 'number').map((d, i) => ({
       id: d.id || (d.t + '-' + i), drug: d.drug, t: d.t, mg: d.mg ?? (d.drug === 'para' ? 1000 : 400), ...(d.food !== undefined ? { food: d.food } : {}) }));
   } catch { return []; }
 }
@@ -414,7 +423,7 @@ function sleepSpan(day){   // the sleep period that starts on this calendar day
   // in the first half it moves bedtime later, in the second half it moves waking earlier.
   const mid = (A + B) / 2;
   for (const d of doses.concat(plans)) {
-    if (d.t < A || d.t >= B) continue;
+    if (d.drug === 'pain' || d.t < A || d.t >= B) continue;
     if (d.t < mid) A = Math.max(A, d.t + 15*MIN); else B = Math.min(B, d.t);
   }
   return [A, Math.max(A, B)];
@@ -767,6 +776,14 @@ function renderChart(){
       ? `<circle cx="${x(d.t)}" cy="${y(0)}" r="${r-0.5}" style="fill:var(--card);stroke:var(--${d.drug})" stroke-width="1.5" opacity=".55"/>`
       : `<circle cx="${x(d.t)}" cy="${y(0)}" r="${r+2}" style="fill:var(--card)"/><circle cx="${x(d.t)}" cy="${y(0)}" r="${r}" style="fill:var(--${d.drug})"/>`;
   }
+  // pain check-ins along the top of the plot
+  for (const d of dosesOf('pain')) {
+    if (d.t < start || d.t > now) continue;
+    const cx = x(d.t), cy = T + 12;
+    g += `<line x1="${cx}" x2="${cx}" y1="${cy+9}" y2="${y(0)}" style="stroke:var(--muted)" stroke-width="1" stroke-dasharray="1 3" opacity=".5"/>
+          <rect x="${cx-10}" y="${cy-9}" width="20" height="18" rx="6" style="fill:var(--card);stroke:var(--axis)" stroke-width="1"><title>Pain ${d.mg}/10 at ${fmtTime(d.t)}</title></rect>
+          <text x="${cx}" y="${cy+4}" text-anchor="middle" style="fill:var(--ink);font-size:11px;font-weight:650;pointer-events:none">${d.mg}</text>`;
+  }
   // hover layer
   g += `<g id="hover" visibility="hidden">
     <line id="hLine" y1="${T}" y2="${y(0)}" style="stroke:var(--muted)" stroke-width="1"/>
@@ -909,9 +926,33 @@ function renderRelief(){
     <div class="relief-ticks">${BANDS.slice(1).map(b => `<span class="relief-tick" style="left:${pct(b[0])}%"></span>`).join('')}</div>
     <div class="relief-scale">${BANDS.map((b, k) => { const end = BANDS[k+1]?.[0] ?? RELIEF_MAX;
       return `<span class="${b === band ? 'on' : ''}" style="left:${pct((b[0] + end) / 2)}%">${b[1]}</span>`; }).join('')}</div>
-    <div class="relief-key"><span><span class="key" style="background:var(--para)"></span>Paracetamol ${p.toFixed(2)}</span><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen ${i.toFixed(2)}</span></div>`;
+    <div class="relief-key"><span><span class="key" style="background:var(--para)"></span>Paracetamol ${p.toFixed(2)}</span><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen ${i.toFixed(2)}</span></div>
+    ${painRow(now)}`;
+  el.querySelectorAll('[data-pain]').forEach(b => b.onclick = () => logPain(+b.dataset.pain));
+}
+// Quick pain check-in (0 = none, 10 = worst). Shown on the chart, so you can see whether the doses are working.
+const PAIN_RECENT = 45*MIN;
+function painRow(now){
+  const last = dosesOf('pain').at(-1), recent = last && now - last.t < PAIN_RECENT ? last : null;
+  const note = last ? `Last: <span class="pain-score">${last.mg}</span> at ${fmtTime(last.t)}${dayStart(last.t) !== dayStart(now) ? ` ${fmtDate(last.t)}` : ''}` : 'Tap a number to log how it feels';
+  return `<div class="pain-row"><span class="lbl">Pain now</span>
+    <div class="pain-btns">${Array.from({ length:11 }, (_, k) => `<button data-pain="${k}" class="${recent?.mg === k ? 'on' : ''}" title="${k === 0 ? 'No pain' : k === 10 ? 'Worst pain' : k + ' of 10'}">${k}</button>`).join('')}</div>
+    <span class="pain-note">${note}</span></div>`;
+}
+function logPain(score){
+  const now = Date.now(), last = dosesOf('pain').at(-1);
+  if (last && now - last.t < 10*MIN) { const old = last.mg; last.mg = score; save(); render(); toast(`Pain changed to ${score}/10`, () => { last.mg = old; save(); render(); }); return; }
+  const rec = addDose('pain', now, score);
+  toast(`Logged pain ${score}/10 at ${fmtTime(now)}`, () => { doses = doses.filter(d => d.id !== rec.id); save(); render(); });
 }
 
+// Current course: doses with no gap over 36 h, counted back from the latest
+function course(id){
+  const mine = dosesOf(id); if (!mine.length) return null;
+  let k = mine.length - 1; while (k > 0 && mine[k].t - mine[k-1].t < 36*H) k--;
+  const first = mine[k].t;
+  return { n: mine.length - k, day: Math.round((dayStart(Date.now()) - dayStart(first)) / (24*H)) + 1 };
+}
 function renderMeds(){
   const el = document.getElementById('meds'), now = Date.now();
   el.innerHTML = '<h3>Other medicines</h3>' + Object.entries(MEDS).map(([id, m]) => {
@@ -921,6 +962,8 @@ function renderMeds(){
     else if (due <= now) status = `<span class="badge good"><i></i>Due</span>`;
     else status = `Next <b class="num" style="color:var(--ink)">${fmtTime(due)}</b>${dayStart(due) !== dayStart(now) ? ` ${fmtDate(due)}` : ''} · in ${fmtLeft(due - now)}`;
     if (snoozeUntil[id]) status = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
+    const c = course(id);
+    if (c) status += ` · dose ${c.n}, day ${c.day}`;
     return `<div class="med" id="card-${id}" style="--c:var(--${id})">
       <div class="med-main">
         <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">${m.perDay}× a day</span></div>
@@ -941,6 +984,10 @@ function renderLog(){
   const tb = document.getElementById('log');
   if (editing(tb)) return;
   tb.innerHTML = rows.length ? rows.map(d => {
+    if (d.drug === 'pain') return `<tr>
+      <td><span class="key" style="background:var(--muted)"></span>Pain <span class="pain-score">${d.mg}</span><span class="muted small"> / 10</span></td>
+      <td style="text-align:right">${dtPicker(d.t, d.id, -2, 0, 'past')}</td>
+      <td style="width:1%"><button class="del" data-id="${d.id}" title="Delete">✕</button></td></tr>`;
     const issues = problems(d), odd = !!DRUGS[d.drug] && d.mg !== mgOf(d.drug);
     return `<tr>
       <td><span class="key" style="background:var(--${d.drug})"></span>${nameOf(d.drug)}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>

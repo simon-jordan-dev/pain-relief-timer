@@ -15,7 +15,7 @@ const send = (topic, it) => fetch('https://ntfy.sh/', { method: 'POST', headers:
   body: JSON.stringify({ topic, sequence_id: it.seq, title: it.title, message: it.message, priority: it.priority, tags: it.tags }) });
 const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone', 'para'];
 function cleanData(k, d) {
-  if (!d || !['para', 'ibu', 'amox', 'drops'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
+  if (!d || !['para', 'ibu', 'amox', 'drops', 'pain'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
   const out = { id: String(d.id), drug: d.drug, t: +d.t, mg: +d.mg };
   if (k === 'd' && typeof d.food === 'boolean') out.food = d.food;
   return out;
