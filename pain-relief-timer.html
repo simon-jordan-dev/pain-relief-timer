@@ -313,6 +313,8 @@ const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu
 // than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
 // if a dose no longer fits before bedtime, the next one is the following morning.
 const MED_MIN_GAP = 4, MED_BEFORE_BED = 30*MIN;
+// Total taken since you woke up (what the cards show). The safety check still uses any 24 h window.
+const mgToday = (id, now = Date.now()) => { const w = wakeBefore(now); return dosesOf(id).filter(x => x.t >= w && x.t <= now).reduce((s, x) => s + x.mg, 0); };
 function wakeBefore(t){   // when the waking day containing t began
   let best = -Infinity;
   for (const k of [0, -1, -2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d)[1]; if (b <= t) best = Math.max(best, b); }
@@ -832,7 +834,7 @@ function renderDrug(id){
     if (nextPlan(id)) sub = `Planned for ${fmtDay(nextPlan(id).t)}`;
   } else {
     if (s.capBound) badge = `<span class="badge crit"><i></i>24 h limit</span>`;
-    when = fmtWhen(s.early); sub = `Earliest, in ${fmtLeft(s.early - now)}`;
+    when = fmtWhen(s.early); sub = `Earliest, in ${fmtLeft(s.early - now)}${s.capBound ? ' · doses from before you woke still count until then' : ''}`;
     if (nextPlan(id)) sub += ` · planned ${fmtDay(nextPlan(id).t)}`;
   }
   if (snoozeUntil[id]) sub = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
@@ -845,7 +847,7 @@ function renderDrug(id){
     <div class="small muted">${sub}</div>
     <div class="bar"><i style="width:${Math.round(prog*100)}%"></i>${mark != null ? `<b style="left:${(mark*100).toFixed(1)}%" title="Earliest allowed"></b>` : ''}</div>
     <div class="foot">
-      <span class="small muted num" title="In the last 24 hours">${s.mgUsed} of ${d.maxMg} mg in 24 h</span>
+      <span class="small muted num" title="Since you woke up at ${fmtTime(wakeBefore(now))}">${mgToday(id, now)} of ${d.maxMg} mg today</span>
       <button class="take">Took it</button>
     </div>`;
   el.querySelector('.take')?.addEventListener('click', () => take(id));
@@ -881,9 +883,8 @@ function renderMeds(){
 function renderLog(){
   const now = Date.now(), rows = doses.filter(d => d.t > now - 24*H).sort((a,b) => b.t - a.t);
   document.getElementById('totals').innerHTML = rows.length ? ['para','ibu'].map(id => {
-    const w = windowAt(dosesOf(id), now), d = DRUGS[id], mg = w.reduce((s,x) => s + x.mg, 0);
-    const over = (d.maxDoses && w.length > d.maxDoses) || mg > d.maxMg;
-    return `<span class="num" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${mg / 1000}/${d.maxMg / 1000} g</span>`;
+    const d = DRUGS[id], mg = mgToday(id, now), over = mg > d.maxMg;
+    return `<span class="num" title="Today, since you woke up" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${mg / 1000}/${d.maxMg / 1000} g</span>`;
   }).join('') : '';
   const tb = document.getElementById('log');
   if (editing(tb)) return;
