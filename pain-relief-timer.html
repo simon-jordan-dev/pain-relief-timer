@@ -301,15 +301,39 @@ const DRUGS = {
 };
 // Other medicines: logged and reminded at a fixed interval, kept off the relief chart
 const MEDS = {
-  amox:  { name:'Amoksiklav', inText:'Amoksiklav', every:8,  what:'1 tablet' },
-  drops: { name:'Ear drops',  inText:'ear drops',  every:12, what:'Time for your ear drops', plural:true },
+  amox:  { name:'Amoksiklav', inText:'Amoksiklav', perDay:3, what:'1 tablet, with a meal' },
+  drops: { name:'Ear drops',  inText:'ear drops',  perDay:2, what:'Time for your ear drops', plural:true },
 };
 const isMed = id => !!MEDS[id];
 const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
 const nameOf = id => (DRUGS[id] || MEDS[id])?.name ?? id;
 const nameIn = id => MEDS[id]?.inText ?? nameOf(id).toLowerCase();
 const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
-const medDue = id => { const last = dosesOf(id).at(-1); return last ? shiftAwake(last.t + MEDS[id].every*H) : null; };
+// Doses spread over the waking day: ideally every 24/perDay h, but the day's last dose comes no later
+// than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
+// if a dose no longer fits before bedtime, the next one is the following morning.
+const MED_MIN_GAP = 4, MED_BEFORE_BED = 30*MIN;
+function wakeBefore(t){   // when the waking day containing t began
+  let best = -Infinity;
+  for (const k of [0, -1, -2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d)[1]; if (b <= t) best = Math.max(best, b); }
+  return best;
+}
+function latestOn(wake){   // last dose time for the waking day that began at `wake`
+  const a = new Date(wake); a.setHours(...hm(sleep.from), 0, 0);
+  if (a.getTime() <= wake) a.setDate(a.getDate() + 1);
+  return a.getTime() - MED_BEFORE_BED;
+}
+function medDue(id){
+  const m = MEDS[id], mine = dosesOf(id), last = mine.at(-1);
+  if (!last) return null;
+  const every = 24 / m.perDay * H, wake = wakeBefore(last.t), latest = latestOn(wake);
+  const left = m.perDay - mine.filter(d => d.t >= wake).length;
+  if (left > 0) {
+    const t = last.t + Math.max(MED_MIN_GAP*H, Math.min(every, (latest - last.t) / left));
+    if (t <= latest) return Math.round(t / (5*MIN)) * 5*MIN;
+  }
+  return shiftAwake(Math.max(last.t + every, last.t + MED_MIN_GAP*H));
+}
 const mgOf = id => id === 'para' ? 500 * paraTabs : (DRUGS[id]?.tabMg ?? 0);
 const color = id => getComputedStyle(document.documentElement).getPropertyValue('--' + id).trim();
 // Relative strength per dose (1 = one full standard dose), with diminishing returns
@@ -845,7 +869,7 @@ function renderMeds(){
     if (snoozeUntil[id]) status = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
     return `<div class="med" id="card-${id}" style="--c:var(--${id})">
       <div class="med-main">
-        <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">every ${m.every} h</span></div>
+        <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">${m.perDay}× a day</span></div>
         <div class="small muted" style="margin-top:2px">${status}${last ? ` · last ${fmtDay(last.t)}` : ''}</div>
       </div>
       <button class="take" data-med="${id}">Took it</button>
