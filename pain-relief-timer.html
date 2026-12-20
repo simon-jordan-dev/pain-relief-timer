@@ -89,6 +89,20 @@
   .take.early:hover { background:var(--soft); opacity:1; }
 
   #meds h3 { margin-bottom:2px; }
+  .relief-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .relief-level { font-size:1.35rem; font-weight:650; letter-spacing:-.015em; }
+  .relief-trend { font-size:.84rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .relief-track { position:relative; height:14px; margin-top:12px; border-radius:7px; background:var(--soft); }
+  .relief-fill { position:absolute; inset:0 auto 0 0; display:flex; gap:2px; transition:width .6s ease; }
+  .relief-fill i { height:100%; min-width:0; transition:flex-basis .6s ease; }
+  .relief-fill i:first-child { border-radius:7px 0 0 7px; } .relief-fill i:last-child { border-radius:0 7px 7px 0; }
+  .relief-fill i:only-child { border-radius:7px; }
+  .relief-ticks { position:relative; height:5px; }
+  .relief-tick { position:absolute; top:0; height:5px; width:1px; background:var(--axis); }
+  .relief-scale { position:relative; height:16px; margin-top:2px; font-size:.72rem; color:var(--muted); }
+  .relief-scale span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+  .relief-scale span.on { color:var(--ink); font-weight:600; }
+  .relief-key { display:flex; gap:14px; font-size:.78rem; color:var(--muted); margin-top:4px; font-variant-numeric:tabular-nums; }
   .med { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
   .med:last-child { border-bottom:0; padding-bottom:0; }
   .med-main { flex:1; min-width:0; }
@@ -208,6 +222,8 @@
 <body>
 <main>
   <div id="alertBar" hidden></div>
+
+  <div class="card" id="relief"></div>
 
   <div class="grid">
     <div class="card drug para" id="card-para"></div>
@@ -860,6 +876,42 @@ function ring(frac, id){
       stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 29 29)"/></svg>`;
 }
 
+// ---------- current relief bar ----------
+// Same units as the chart (1 = one 400 mg ibuprofen at its peak), shown on a 0–3 scale with four bands.
+const RELIEF_MAX = 3, BANDS = [[0, 'None'], [0.3, 'Mild'], [0.8, 'Good'], [1.4, 'Strong']];
+const bandOf = v => BANDS.filter(b => v >= b[0]).at(-1);
+function renderRelief(){
+  const el = document.getElementById('relief'), now = Date.now();
+  const p = effectAt('para', now, doses), i = effectAt('ibu', now, doses), tot = p + i;
+  const band = bandOf(tot), pct = v => (Math.min(v, RELIEF_MAX) / RELIEF_MAX * 100);
+  // Where it's heading, from the doses you've taken (plans not counted)
+  const at = t => effectAt('para', t, doses) + effectAt('ibu', t, doses);
+  let trend = '';
+  if (tot > 0.02 || at(now + 30*MIN) > 0.02) {
+    if (at(now + 10*MIN) > tot + 0.005) {
+      let t = now; while (t < now + 6*H && at(t + 5*MIN) > at(t)) t += 5*MIN;
+      trend = `↑ Rising · peaks around ${fmtTime(t)}`;
+    } else {
+      const next = BANDS.filter(b => b[0] > 0 && b[0] <= tot).at(-1);
+      let t = now; while (next && t < now + 16*H && at(t) >= next[0]) t += 5*MIN;
+      trend = next ? `↓ Below ${next[1].toLowerCase()} around ${fmtTime(t)}` : '↓ Wearing off';
+    }
+  } else trend = 'Nothing active';
+  const total = Math.min(tot, RELIEF_MAX), share = v => tot ? (v / tot * 100).toFixed(2) : 0;
+  el.innerHTML = `
+    <div class="relief-head"><div><span class="eyebrow">Relief now</span><div class="relief-level">${band[1]}</div></div>
+      <span class="relief-trend">${trend}</span></div>
+    <div class="relief-track" title="Paracetamol ${p.toFixed(2)} · Ibuprofen ${i.toFixed(2)}">
+      <div class="relief-fill" style="width:${pct(total).toFixed(2)}%">
+        ${[['para', p], ['ibu', i]].filter(x => x[1] > 0.005).map(([id, v]) => `<i style="flex-basis:${share(v)}%;background:var(--${id})"></i>`).join('')}
+      </div>
+    </div>
+    <div class="relief-ticks">${BANDS.slice(1).map(b => `<span class="relief-tick" style="left:${pct(b[0])}%"></span>`).join('')}</div>
+    <div class="relief-scale">${BANDS.map((b, k) => { const end = BANDS[k+1]?.[0] ?? RELIEF_MAX;
+      return `<span class="${b === band ? 'on' : ''}" style="left:${pct((b[0] + end) / 2)}%">${b[1]}</span>`; }).join('')}</div>
+    <div class="relief-key"><span><span class="key" style="background:var(--para)"></span>Paracetamol ${p.toFixed(2)}</span><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen ${i.toFixed(2)}</span></div>`;
+}
+
 function renderMeds(){
   const el = document.getElementById('meds'), now = Date.now();
   el.innerHTML = '<h3>Other medicines</h3>' + Object.entries(MEDS).map(([id, m]) => {
@@ -930,7 +982,7 @@ function renderPlans(){
     toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
   });
 }
-function render(){ prunePlans(); renderAlerts(); renderPlans(); renderDrug('para'); renderDrug('ibu'); renderMeds(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+function render(){ prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderDrug('para'); renderDrug('ibu'); renderMeds(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
 
 // ---------- theme ----------
 const themeBtn = document.getElementById('themeBtn');
@@ -1019,6 +1071,7 @@ function preRemind(id, due){
   notify(`${nameOf(id)} in ${LEAD_MIN} minutes`, `At ${fmtTime(due)}: ${doseText(id)}.`, 'soon-'+id);
 }
 function tick(){
+  renderRelief();
   const now = Date.now(); let anyDue = false, anySoon = false;
   for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
     if (!dosesOf(id).length && !nextPlan(id)) continue;
