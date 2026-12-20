@@ -13,7 +13,7 @@ const clean = it => ({ seq: String(it.seq), title: String(it.title || '').slice(
   priority: Math.min(5, Math.max(1, +it.priority || 3)), tags: (Array.isArray(it.tags) ? it.tags : []).slice(0, 3).map(String) });
 const send = (topic, it) => fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ topic, sequence_id: it.seq, title: it.title, message: it.message, priority: it.priority, tags: it.tags }) });
-const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone', 'para'];
+const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone', 'para', 'course'];
 function cleanData(k, d) {
   if (!d || !['para', 'ibu', 'amox', 'drops', 'pain'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
   const out = { id: String(d.id), drug: d.drug, t: +d.t, mg: +d.mg };
@@ -23,6 +23,11 @@ function cleanData(k, d) {
 function cleanSetting(name, v) {
   if (name === 'sleep') return /^\d\d:\d\d$/.test(v?.from) && /^\d\d:\d\d$/.test(v?.to) ? { from: v.from, to: v.to } : null;
   if (name === 'phone') return v && typeof v.on === 'boolean' && (v.topic === '' || TOPIC.test(v.topic || '')) ? { on: v.on, topic: v.topic } : null;
+  if (name === 'course') {
+    if (v?.off === true) return { off: true };
+    const total = +v?.total, left = +v?.left, at = +v?.at;
+    return Number.isInteger(total) && total > 0 && total <= 500 && Number.isInteger(left) && left >= 0 && left <= total && Number.isFinite(at) ? { total, left, at } : null;
+  }
   if (name === 'para') return v && (v.tabs === 1 || v.tabs === 2) ? { tabs: v.tabs } : null;
   return null;
 }

@@ -282,6 +282,9 @@
         <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div></div>
       <div class="field"><label>Paracetamol per dose</label>
         <select id="paraTabs"><option value="1">1 tablet (500 mg), every 4 h</option><option value="2">2 tablets (1000 mg), every 6 h</option></select></div>
+      <div class="field"><label>Amoksiklav course</label>
+        <div class="row small"><input type="number" id="abxTotal" min="1" max="200" class="num" style="width:70px"> tablets in total ·
+          <input type="number" id="abxLeft" min="0" max="200" class="num" style="width:70px"> left right now</div></div>
       <div class="field"><label>Notifications</label>
         <div class="row"><button id="testNotifyBtn">Test</button><span class="small muted" id="notifyState"></span></div></div>
       <div class="field"><label>Sync</label>
@@ -350,9 +353,9 @@ function latestOn(wake){   // last dose time for the waking day that began at `w
   if (a.getTime() <= wake) a.setDate(a.getDate() + 1);
   return a.getTime() - MED_BEFORE_BED;
 }
-function medDue(id){
-  const m = MEDS[id], mine = dosesOf(id), last = mine.at(-1);
-  if (!last) return null;
+function medDue(id, list = doses){
+  const m = MEDS[id], mine = dosesOf(id, list), last = mine.at(-1);
+  if (!last || (id === 'amox' && list === doses && courseLeft() === 0)) return null;
   const every = 24 / m.perDay * H, wake = wakeBefore(last.t), latest = latestOn(wake);
   const left = m.perDay - mine.filter(d => d.t >= wake).length;
   if (left > 0) {
@@ -946,6 +949,22 @@ function logPain(score){
   toast(`Logged pain ${score}/10 at ${fmtTime(now)}`, () => { doses = doses.filter(d => d.id !== rec.id); save(); render(); });
 }
 
+// Antibiotic course: `left` tablets were left at time `at`; every dose logged after that uses one.
+const COURSE_KEY = 'painTimer.course.v1';
+let abx = (() => { try { return JSON.parse(localStorage.getItem(COURSE_KEY)); } catch { return null; } })();
+const courseLeft = () => abx ? Math.max(0, abx.left - dosesOf('amox').filter(d => d.t > abx.at).length) : null;
+function courseEnd(){   // time of the last tablet, if each is taken when suggested
+  const left = courseLeft();
+  if (left == null) return null;
+  if (left === 0) return dosesOf('amox').at(-1)?.t ?? null;
+  const sim = doses.slice(); let t = null;
+  for (let k = 0; k < left; k++) {
+    t = medDue('amox', sim); if (t == null) return null;
+    if (k === 0) t = Math.max(t, Date.now());
+    sim.push({ id:'sim'+k, drug:'amox', t, mg:0 });
+  }
+  return t;
+}
 // Current course: doses with no gap over 36 h, counted back from the latest
 function course(id){
   const mine = dosesOf(id); if (!mine.length) return null;
@@ -956,20 +975,29 @@ function course(id){
 function renderMeds(){
   const el = document.getElementById('meds'), now = Date.now();
   el.innerHTML = '<h3>Other medicines</h3>' + Object.entries(MEDS).map(([id, m]) => {
-    const last = dosesOf(id).at(-1), due = medDue(id);
-    let status;
-    if (!last) status = 'Not started';
+    const last = dosesOf(id).at(-1), due = medDue(id), left = id === 'amox' ? courseLeft() : null;
+    let status, extra = '';
+    if (left != null) {
+      const taken = abx.total - left, end = courseEnd();
+      extra = left === 0
+        ? `<div class="small" style="margin-top:4px;color:var(--good-text);font-weight:600">✓ Course finished${end ? ` · ${fmtDay(end)}` : ''}</div>`
+        : `<div class="small muted num" style="margin-top:4px">Tablet <b style="color:var(--ink)">${taken + 1} of ${abx.total}</b> next · ${left} left${end ? ` · last one ${fmtDate(end)} around ${fmtTime(end)}` : ''}</div>`;
+      extra += `<div class="bar" style="margin-top:8px"><i style="width:${(taken / abx.total * 100).toFixed(1)}%"></i></div>`;
+    }
+    if (left === 0) status = 'All tablets taken';
+    else if (!last) status = 'Not started';
     else if (due <= now) status = `<span class="badge good"><i></i>Due</span>`;
     else status = `Next <b class="num" style="color:var(--ink)">${fmtTime(due)}</b>${dayStart(due) !== dayStart(now) ? ` ${fmtDate(due)}` : ''} · in ${fmtLeft(due - now)}`;
     if (snoozeUntil[id]) status = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
-    const c = course(id);
+    const c = left == null ? course(id) : null;
     if (c) status += ` · dose ${c.n}, day ${c.day}`;
     return `<div class="med" id="card-${id}" style="--c:var(--${id})">
       <div class="med-main">
         <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">${m.perDay}× a day</span></div>
-        <div class="small muted" style="margin-top:2px">${status}${last ? ` · last ${fmtDay(last.t)}` : ''}</div>
+        <div class="small muted" style="margin-top:2px">${status}${last && left !== 0 ? ` · last ${fmtDay(last.t)}` : ''}</div>
+        ${extra}
       </div>
-      <button class="take" data-med="${id}">Took it</button>
+      ${left === 0 ? '' : `<button class="take" data-med="${id}">Took it</button>`}
     </div>`;
   }).join('');
   el.querySelectorAll('[data-med]').forEach(b => b.onclick = () => take(b.dataset.med));
@@ -1029,7 +1057,7 @@ function renderPlans(){
     toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
   });
 }
-function render(){ prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderDrug('para'); renderDrug('ibu'); renderMeds(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+function render(){ prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderDrug('para'); renderDrug('ibu'); renderMeds(); paintCourse(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
 
 // ---------- theme ----------
 const themeBtn = document.getElementById('themeBtn');
@@ -1123,6 +1151,7 @@ function tick(){
   for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
     if (!dosesOf(id).length && !nextPlan(id)) continue;
     const due = dueTime(id);   // your plan if set, otherwise the recommended time
+    if (due == null) continue;
     if (due <= now) {
       anyDue = true;
       if (snoozeUntil[id]) { if (now >= snoozeUntil[id]) { delete snoozeUntil[id]; remind(id); } continue; }
@@ -1171,6 +1200,16 @@ sf.onchange = st.onchange = () => {
   sleep = { from: sf.value, to: st.value }; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); trackChanges();
   notified = {}; warned = {}; render();
 };
+const abxTotal = document.getElementById('abxTotal'), abxLeftIn = document.getElementById('abxLeft');
+function paintCourse(){ const abxTotal = document.getElementById('abxTotal'), abxLeftIn = document.getElementById('abxLeft');
+  if (editing(abxTotal.parentNode)) return; abxTotal.value = abx?.total ?? ''; abxLeftIn.value = abx ? courseLeft() : ''; }
+abxTotal.onchange = abxLeftIn.onchange = () => {
+  const total = Math.round(+abxTotal.value), left = Math.round(+abxLeftIn.value || 0);
+  abx = total > 0 ? { total, left: Math.min(Math.max(left, 0), total), at: Date.now() } : null;
+  if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY);
+  trackChanges(); notified = {}; warned = {}; render();
+};
+paintCourse();
 const paraSel = document.getElementById('paraTabs');
 paraSel.value = String(paraTabs);
 paraSel.onchange = () => {
@@ -1275,7 +1314,7 @@ let syncedOnce = false, syncBusy = false, syncAgain = false, syncTimer = null;
 const recData = (k, r) => k === 'd'
   ? { id:r.id, drug:r.drug, t:r.t, mg:r.mg, ...(typeof r.food === 'boolean' ? { food:r.food } : {}) }
   : { id:r.id, drug:r.drug, t:r.t, mg:r.mg };
-const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : name === 'para' ? { tabs:paraTabs } : { on:phone.on, topic:phone.topic };
+const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : name === 'para' ? { tabs:paraTabs } : name === 'course' ? (abx ? { ...abx } : { off:true }) : { on:phone.on, topic:phone.topic };
 const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(syncSt));
 const fmtCode = c => c.replace(/(.{4})(?=.)/g, '$1-');
 // Compare what's stored now with what was last recorded, and stamp anything new, changed or deleted
@@ -1287,8 +1326,9 @@ function trackChanges(){
     if (!m || m.h !== h || m.del) { syncSt.meta[r.id] = { k, u: now, h }; changed = true; }
   }
   for (const [id, m] of Object.entries(syncSt.meta)) if (!seen.has(id) && !m.del) { syncSt.meta[id] = { k: m.k, u: now, del: true }; changed = true; }
-  for (const name of ['sleep', 'phone', 'para']) {
+  for (const name of ['sleep', 'phone', 'para', 'course']) {
     const h = JSON.stringify(settingVal(name));
+    if (!syncSt.set[name] && name === 'course' && !abx) { syncSt.set[name] = { u: 0, h }; continue; }   // never set here: another device's course wins
     if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: now, h }; changed = true; }
   }
   if (changed) { saveSync(); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
@@ -1314,6 +1354,7 @@ function applyRemote(state){
     if ((syncSt.set[name]?.u ?? 0) >= s.u) continue;
     if (name === 'sleep') { sleep = s.v; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
     if (name === 'phone') { phone = s.v; localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); localStorage.removeItem(NTFY_SENT); paintPhone(); }
+    if (name === 'course') { abx = s.v.off ? null : s.v; if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY); }
     if (name === 'para') { paraTabs = s.v.tabs === 2 ? 2 : 1; localStorage.setItem(PARA_KEY, String(paraTabs)); paraSel.value = String(paraTabs); plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); }
     syncSt.set[name] = { u: s.u, h: JSON.stringify(settingVal(name)) };
   }
@@ -1361,7 +1402,7 @@ function paintSync(){
 }
 async function startSync(space, joining){
   syncSt = { space, meta:{}, set:{}, last:0 }; saveSync();
-  if (joining) for (const name of ['sleep', 'phone', 'para']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
+  if (joining) for (const name of ['sleep', 'phone', 'para', 'course']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
   // stamp existing records old (u = 1) so anything the other device has wins, but nothing local is lost
   for (const [k, list] of [['d', doses], ['p', plans]]) for (const r of list) syncSt.meta[r.id] = { k, u: 1, h: JSON.stringify(recData(k, r)) };
   if (!joining) trackChanges();
