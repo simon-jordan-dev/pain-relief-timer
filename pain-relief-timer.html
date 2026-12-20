@@ -647,6 +647,7 @@ function take(id, quiet = false){
 }
 // Before logging a painkiller that would go over the daily limit, say so and ask
 function tooEarly(id, now = Date.now()){
+  if (!DRUGS[id]) return null;   // Amoksiklav and ear drops have no daily limit to check
   const s = status(id, now);
   if (s.state !== 'wait') return null;
   const d = DRUGS[id], name = d.name.toLowerCase();
@@ -1449,7 +1450,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 18;
+const APP_VERSION = 19;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
