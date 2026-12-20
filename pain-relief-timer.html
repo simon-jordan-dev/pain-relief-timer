@@ -262,6 +262,7 @@
     <div class="legend">
       <span><i style="background:var(--para)"></i>Paracetamol</span>
       <span><i style="background:var(--ibu)"></i>Ibuprofen</span>
+      <span><i style="background:var(--muted);height:2px"></i>Combined</span>
       <span><i class="dash"></i>Future</span>
       <span><i class="ring-key"></i>Your plan</span>
       <span><i class="ring-key faint"></i>Suggested</span>
@@ -766,7 +767,7 @@ function renderChart(){
   const P = (arr, f) => arr.map(p => `${x(p.t).toFixed(1)},${y(f(p)).toFixed(1)}`);
   const area = (arr, lo, hi) => 'M' + P(arr, hi).join('L') + 'L' + P(arr, lo).reverse().join('L') + 'Z';
   const line = (arr, f) => 'M' + P(arr, f).join('L');
-  const top = p => p.p + p.i, bot = p => p.p, zero = () => 0;
+  const top = p => p.p + p.i, bot = p => p.p, ibu = p => p.i, zero = () => 0;   // each drug drawn from 0; grey line = combined
 
   let g = `<defs><clipPath id="clip"><rect x="${L}" y="${T-4}" width="${W-L-R}" height="${Ht-T-B+4}"/></clipPath></defs>`;
   // night bands 22:00–07:00
@@ -795,15 +796,18 @@ function renderChart(){
           <text x="${x(t)}" y="${Ht-B+17}" text-anchor="middle" style="${new Date(t).getHours() === 0 ? 'fill:var(--ink);font-weight:600' : ''}">${new Date(t).getHours() === 0 ? fmtDate(t) : fmtTime(t)}</text>`;
   // data
   g += `<g clip-path="url(#clip)">
-    <path d="${area(past, zero, bot)}" style="fill:var(--para)" fill-opacity=".16"/>
-    <path d="${area(past, bot, top)}" style="fill:var(--ibu)" fill-opacity=".16"/>
-    <path d="${area(fut, zero, bot)}" style="fill:var(--para)" fill-opacity=".07"/>
-    <path d="${area(fut, bot, top)}" style="fill:var(--ibu)" fill-opacity=".07"/>
+    <path d="${area(past, zero, ibu)}" style="fill:var(--ibu)" fill-opacity=".14"/>
+    <path d="${area(past, zero, bot)}" style="fill:var(--para)" fill-opacity=".14"/>
+    <path d="${area(fut, zero, ibu)}" style="fill:var(--ibu)" fill-opacity=".06"/>
+    <path d="${area(fut, zero, bot)}" style="fill:var(--para)" fill-opacity=".06"/>
+    <path d="${line(past, top)}" fill="none" style="stroke:var(--muted)" stroke-width="1.25" stroke-linejoin="round" opacity=".8"/>
+    <path d="${line(fut, top)}" fill="none" style="stroke:var(--muted)" stroke-width="1.25" stroke-dasharray="2 3" opacity=".7"/>
+    <path d="${line(past, ibu)}" fill="none" style="stroke:var(--card)" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${line(past, ibu)}" fill="none" style="stroke:var(--ibu)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="${line(past, bot)}" fill="none" style="stroke:var(--card)" stroke-width="5" stroke-linejoin="round"/>
     <path d="${line(past, bot)}" fill="none" style="stroke:var(--para)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="${line(past, top)}" fill="none" style="stroke:var(--ibu)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${line(fut, ibu)}" fill="none" style="stroke:var(--ibu)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
     <path d="${line(fut, bot)}" fill="none" style="stroke:var(--para)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
-    <path d="${line(fut, top)}" fill="none" style="stroke:var(--ibu)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
   </g>`;
   g += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--axis)" stroke-width="1"/>`;
   // now marker
@@ -859,7 +863,7 @@ function chartToToday(){
     document.getElementById('hover').setAttribute('visibility', 'visible');
     const hl = document.getElementById('hLine'); hl.setAttribute('x1', vx); hl.setAttribute('x2', vx);
     const hp = document.getElementById('hP'); hp.setAttribute('cx', vx); hp.setAttribute('cy', y(p));
-    const hi = document.getElementById('hI'); hi.setAttribute('cx', vx); hi.setAttribute('cy', y(p + i));
+    const hi = document.getElementById('hI'); hi.setAttribute('cx', vx); hi.setAttribute('cy', y(i));
     const near = chartState.all.filter(d => Math.abs(d.t - t) < 20*MIN).sort((a,b) => Math.abs(a.t-t) - Math.abs(b.t-t))[0];
     tip.innerHTML = `<div class="r"><b>${fmtDay(t)}</b><span class="muted" style="font-weight:400">${t > now ? 'planned' : ''}</span></div><hr>
       <div class="r"><span><span class="key" style="background:var(--para)"></span>Paracetamol</span><span>${p.toFixed(2)}</span></div>
@@ -1404,7 +1408,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
