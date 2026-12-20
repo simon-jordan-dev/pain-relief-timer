@@ -26,7 +26,7 @@ function cleanSetting(name, v) {
   if (name === 'course') {
     if (v?.off === true) return { off: true };
     const total = +v?.total, left = +v?.left, at = +v?.at;
-    return Number.isInteger(total) && total > 0 && total <= 500 && Number.isInteger(left) && left >= 0 && left <= total && Number.isFinite(at) ? { total, left, at } : null;
+    return Number.isInteger(total) && total > 0 && total <= 500 && Number.isInteger(left) && left >= 0 && left <= total && Number.isFinite(at) ? (v.check === true ? { total, left, at, check: true } : { total, left, at }) : null;
   }
   if (name === 'para') return v && (v.tabs === 1 || v.tabs === 2) ? { tabs: v.tabs } : null;
   return null;

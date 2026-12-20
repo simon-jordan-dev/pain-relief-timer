@@ -89,6 +89,7 @@
   .take.early:hover { background:var(--soft); opacity:1; }
 
   #meds h3 { margin-bottom:2px; }
+  .count-check { margin-top:10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--warn) 14%, var(--card)); font-size:.85rem; }
   .relief-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
   .relief-level { font-size:1.35rem; font-weight:650; letter-spacing:-.015em; }
   .relief-trend { font-size:.84rem; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -983,6 +984,11 @@ function renderMeds(){
         ? `<div class="small" style="margin-top:4px;color:var(--good-text);font-weight:600">✓ Course finished${end ? ` · ${fmtDay(end)}` : ''}</div>`
         : `<div class="small muted num" style="margin-top:4px">Tablet <b style="color:var(--ink)">${taken + 1} of ${abx.total}</b> next · ${left} left${end ? ` · last one ${fmtDate(end)} around ${fmtTime(end)}` : ''}</div>`;
       extra += `<div class="bar" style="margin-top:8px"><i style="width:${(taken / abx.total * 100).toFixed(1)}%"></i></div>`;
+      // Count check: asked once you've taken a tablet after the count was set, so the pack is in your hand
+      if (abx.check && left > 0 && dosesOf('amox').some(d => d.t > abx.at)) extra += `
+        <div class="count-check"><b>Quick check:</b> how many tablets are left in the packs right now?
+          <div class="row" style="margin-top:6px"><input type="number" id="countIn" min="0" max="${abx.total}" value="${left}" class="num" style="width:70px">
+            <button id="countSave">Save</button><button class="link" id="countOk">${left} is right</button></div></div>`;
     }
     if (left === 0) status = 'All tablets taken';
     else if (!last) status = 'Not started';
@@ -1001,6 +1007,13 @@ function renderMeds(){
     </div>`;
   }).join('');
   el.querySelectorAll('[data-med]').forEach(b => b.onclick = () => take(b.dataset.med));
+  const setCourse = c => { abx = c; localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); trackChanges(); render(); };
+  el.querySelector('#countOk')?.addEventListener('click', () => { const { check, ...c } = abx; setCourse(c); toast('Thanks, count confirmed'); });
+  el.querySelector('#countSave')?.addEventListener('click', () => {
+    const v = Math.round(+document.getElementById('countIn').value);
+    if (!(v >= 0 && v <= abx.total)) return toast(`Enter a number from 0 to ${abx.total}`);
+    setCourse({ total: abx.total, left: v, at: Date.now() }); toast(`Updated: ${v} left`);
+  });
 }
 
 function renderLog(){
@@ -1134,7 +1147,7 @@ function handleNoteAction({ action, drug, doseId }){
 }
 function remind(id){
   beep();
-  document.title = `⏰ ${nameOf(id)} due`;
+  document.title = `⏰ ${nameOf(id)} due · Pain relief`;
   document.getElementById('card-'+id)?.classList.add('flash');
   alerts.add(id);
   notify(`${nameOf(id)} ${isAre(id)} due now`, `${doseText(id)}.`, 'dose-'+id,
@@ -1142,7 +1155,7 @@ function remind(id){
 }
 function preRemind(id, due){
   beep();
-  document.title = `🔔 ${nameOf(id)} in ${LEAD_MIN} min`;
+  document.title = `🔔 ${nameOf(id)} in ${LEAD_MIN} min · Pain relief`;
   notify(`${nameOf(id)} in ${LEAD_MIN} minutes`, `At ${fmtTime(due)}: ${doseText(id)}.`, 'soon-'+id);
 }
 function tick(){
