@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pain relief">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Pain relief timer</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -21,7 +21,7 @@
   :root {
     --bg:#f6f6f5; --card:#ffffff; --ink:#191919; --muted:#666666; --line:rgba(11,11,11,.10); --soft:#f1f1f0;
     --grid:#e7e7e7; --axis:#c2c2c2; --night:rgba(25,25,25,.035);
-    --para:#257de0; --ibu:#f47230;
+    --para:#257de0; --ibu:#f47230; --amox:#00b894; --drops:#6a4ce2;
     --good:#0aac23; --good-text:#006c10; --warn:#fbb315; --crit:#dc3c3d;
     --btn:#191919; --btn-ink:#ffffff;
     --shadow:0 1px 2px rgba(0,0,0,.04);
@@ -30,7 +30,7 @@
   :root[data-theme=dark] {
     --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
     --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
-    --para:#338ced; --ibu:#e76624;
+    --para:#338ced; --ibu:#e76624; --amox:#00a888; --drops:#9887ef;
     --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
     --btn:#efefef; --btn-ink:#191919; --shadow:none;
     color-scheme: dark;
@@ -39,17 +39,16 @@
     :root:where(:not([data-theme=light])) {
       --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
       --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
-      --para:#338ced; --ibu:#e76624;
+      --para:#338ced; --ibu:#e76624; --amox:#00a888; --drops:#9887ef;
       --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
       --btn:#efefef; --btn-ink:#191919; --shadow:none;
       color-scheme: dark;
     }
   }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  main { max-width:760px; margin:0 auto; padding:calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); display:flex; flex-direction:column; gap:14px; }
-  header { display:flex; justify-content:space-between; align-items:center; }
-  h1 { font-size:1.25rem; margin:0; letter-spacing:-.015em; font-weight:650; }
+  main { max-width:760px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left)); display:flex; flex-direction:column; gap:14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; box-shadow:var(--shadow); }
   .muted { color:var(--muted); }
   .small { font-size:.84rem; }
@@ -63,12 +62,6 @@
   select, input[type=datetime-local], input[type=time] { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
   .eyebrow { font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); font-weight:600; }
 
-  .hero { display:flex; align-items:center; gap:18px; }
-  .hero .ring { flex:none; width:58px; height:58px; }
-  .hero .big { font-size:1.4rem; font-weight:650; letter-spacing:-.015em; margin:2px 0; }
-  .next-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:8px; }
-  .next-item + .next-item { border-left:1px solid var(--line); padding-left:18px; }
-  @media (max-width:480px){ .next-grid { grid-template-columns:1fr; } .next-item + .next-item { border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:12px; } }
 
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media (max-width:580px){ .grid { grid-template-columns:1fr; } }
@@ -87,11 +80,21 @@
   .bar > i { display:block; height:100%; background:var(--c); border-radius:2px; }
   .bar > b { position:absolute; top:-3px; bottom:-3px; width:2px; border-radius:1px; background:var(--ink); opacity:.4; }
   .foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; min-height:36px; }
-  .take { background:var(--btn); color:var(--btn-ink); font-weight:600; padding:8px 16px; border-radius:9px; font-size:.88rem; }
-  .take:hover { background:var(--btn); opacity:.85; }
+  .take { background:color-mix(in srgb, var(--c, #555) 80%, #000); color:#fff; font-weight:650; padding:11px 20px; border-radius:11px;
+          font-size:.95rem; display:inline-flex; align-items:center; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+  .take::before { content:"✓"; font-weight:800; }
+  .take:hover { background:color-mix(in srgb, var(--c, #555) 68%, #000); }
+  .take:active { transform:translateY(1px); }
   .take.early { background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px var(--axis); }
   .take.early:hover { background:var(--soft); opacity:1; }
 
+  #meds h3 { margin-bottom:2px; }
+  .med { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .med:last-child { border-bottom:0; padding-bottom:0; }
+  .med-main { flex:1; min-width:0; }
+  .med-name { display:flex; align-items:center; gap:8px; font-weight:600; font-size:.95rem; }
+  .med .take { padding:9px 16px; font-size:.88rem; }
+  .app-foot { display:flex; justify-content:center; }
   .chart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
   h3 { margin:0; font-size:.95rem; font-weight:600; }
   .now-vals { display:flex; gap:14px; font-size:.82rem; font-variant-numeric:tabular-nums; align-items:center; }
@@ -204,20 +207,14 @@
 </head>
 <body>
 <main>
-  <header>
-    <h1>Pain relief timer</h1>
-    <button id="installBtn" hidden>Install app</button>
-    <button class="icon-btn" id="themeBtn" title="Theme"></button>
-  </header>
-
   <div id="alertBar" hidden></div>
-
-  <div class="card hero" id="hero"></div>
 
   <div class="grid">
     <div class="card drug para" id="card-para"></div>
     <div class="card drug ibu" id="card-ibu"></div>
   </div>
+
+  <div class="card" id="meds"></div>
 
   <div class="card">
     <div class="chart-head">
@@ -247,7 +244,7 @@
     <div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Last 24 hours</h3><span class="small muted totals" id="totals"></span></div>
     <table><tbody id="log"></tbody></table>
     <div class="row" style="margin-top:12px">
-      <select id="pastDrug"><option value="para">Paracetamol</option><option value="ibu">Ibuprofen</option></select>
+      <select id="pastDrug"><option value="para">Paracetamol</option><option value="ibu">Ibuprofen</option><option value="amox">Amoksiklav</option><option value="drops">Ear drops</option></select>
       <span id="pastDt"></span>
       <button id="pastAdd">Add</button>
     </div>
@@ -256,54 +253,25 @@
   <details class="card">
     <summary>Settings</summary>
     <div class="body">
-      <div class="field">
-        <label>Sleep hours</label>
-        <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div>
-        <div class="small muted" style="margin-top:6px">No doses are suggested and no reminders go off while you're asleep; they move to your wake-up time.</div>
-      </div>
-      <div class="field">
-        <label>Reminders</label>
-        <div class="row">
-          <button id="testNotifyBtn">Send test notification</button>
-          <span class="small muted" id="notifyState"></span>
-        </div>
-        <div class="small muted" style="margin-top:6px">You get a heads-up 10 minutes before each recommended dose time and another when it's due, while this page is open (even if minimised).</div>
-      </div>
-      <div class="field">
-        <label>Sync between devices</label>
-        <div id="syncOff">
-          <div class="row"><button id="syncStart">Start syncing</button><span class="small muted">or enter the code from your other device:</span></div>
-          <div class="row" style="margin-top:8px"><input id="syncCode" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" class="num" style="flex:1;min-width:190px;letter-spacing:.05em"><button id="syncJoin">Join</button></div>
-        </div>
-        <div id="syncOn" hidden>
-          <div class="row"><span class="small">Sync code</span><code id="syncShow" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all;letter-spacing:.05em"></code><button id="syncCopy">Copy</button><button id="syncStop">Stop syncing</button></div>
-          <div class="small muted" style="margin-top:6px">Enter this code on your other device to share history, plans, sleep hours and phone reminders. Anyone with the code can see and change your doses, so keep it private.</div>
-        </div>
-        <div class="small muted" id="syncState" style="margin-top:6px"></div>
-      </div>
-      <div class="field">
-        <label>Phone reminders (ntfy)</label>
-        <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="phoneOn"> Send reminders from this device to the ntfy app, so they arrive even when the phone is locked</label>
-        <div id="phoneBox" hidden style="margin-top:8px">
-          <div class="small">In the ntfy app tap <b>+</b>, keep the server as ntfy.sh, and subscribe to this topic:</div>
-          <div class="row" style="margin-top:6px"><code id="phoneTopic" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all"></code><button id="phoneCopy">Copy</button><button id="phoneTest">Send test</button></div>
-          <div class="small muted" style="margin-top:6px">With sync on, this setting is shared between your devices and whichever one you log a dose on updates the reminders. Without sync, turn it on in one place only. The topic name is the only key, so keep it private. ntfy.sh sees the drug name and time of each reminder.</div>
-        </div>
-        <div class="small muted" id="phoneState" style="margin-top:6px"></div>
-      </div>
-      <div class="field">
-        <label>Your data</label>
-        <div class="row">
-          <button id="exportBtn">Download backup</button>
-          <button id="importBtn">Restore backup</button>
-          <button id="clearBtn">Clear history</button>
-          <input type="file" id="importFile" accept="application/json" hidden>
-        </div>
-        <div class="small muted" id="storageNote" style="margin-top:6px"></div>
-      </div>
+      <div class="field"><label>Sleep hours</label>
+        <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div></div>
+      <div class="field"><label>Notifications</label>
+        <div class="row"><button id="testNotifyBtn">Test</button><span class="small muted" id="notifyState"></span></div></div>
+      <div class="field"><label>Sync</label>
+        <div id="syncOff" class="row"><button id="syncStart">New code</button><input id="syncCode" placeholder="or enter code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" class="num" style="flex:1;min-width:170px;letter-spacing:.05em"><button id="syncJoin">Join</button></div>
+        <div id="syncOn" class="row" hidden><code id="syncShow" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all;letter-spacing:.05em"></code><button id="syncCopy">Copy</button><button id="syncStop">Stop</button></div>
+        <div class="small muted" id="syncState" style="margin-top:6px"></div></div>
+      <div class="field"><label>Phone reminders (ntfy)</label>
+        <div class="row"><label class="small" style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="phoneOn"> On</label></div>
+        <div id="phoneBox" class="row" hidden style="margin-top:8px"><code id="phoneTopic" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all"></code><button id="phoneCopy">Copy</button><button id="phoneTest">Test</button></div>
+        <div class="small muted" id="phoneState" style="margin-top:6px"></div></div>
+      <div class="field"><label>Data</label>
+        <div class="row"><button id="exportBtn">Back up</button><button id="importBtn">Restore</button><button id="clearBtn">Clear history</button><input type="file" id="importFile" accept="application/json" hidden></div>
+        <div class="small muted" id="storageNote"></div></div>
     </div>
   </details>
 
+  <footer class="app-foot"><button class="icon-btn" id="themeBtn"></button></footer>
 </main>
 <div id="toast"></div>
 
@@ -325,7 +293,18 @@ const DRUGS = {
           get maxDoses(){ return regimen.maxDoses; }, get maxMg(){ return regimen.maxMg; },
           minGap: () => 4, recGap: () => regimen.recH },
 };
-const mgOf = id => DRUGS[id].tabMg;
+// Other medicines: logged and reminded at a fixed interval, kept off the relief chart
+const MEDS = {
+  amox:  { name:'Amoksiklav', inText:'Amoksiklav', every:8,  what:'1 tablet' },
+  drops: { name:'Ear drops',  inText:'ear drops',  every:12, what:'Time for your ear drops', plural:true },
+};
+const isMed = id => !!MEDS[id];
+const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
+const nameOf = id => (DRUGS[id] || MEDS[id])?.name ?? id;
+const nameIn = id => MEDS[id]?.inText ?? nameOf(id).toLowerCase();
+const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
+const medDue = id => { const last = dosesOf(id).at(-1); return last ? shiftAwake(last.t + MEDS[id].every*H) : null; };
+const mgOf = id => DRUGS[id]?.tabMg ?? 0;
 const color = id => getComputedStyle(document.documentElement).getPropertyValue('--' + id).trim();
 // Relative strength per dose (1 = one full standard dose), with diminishing returns
 const strength = (drug, mg) => drug === 'para' ? (mg >= 1000 ? 0.7 : 0.6 * mg / 500) : (mg >= 800 ? 1.15 : mg / 400);
@@ -335,7 +314,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6
 let doses = load();
 function load(){
   try {
-    return (JSON.parse(localStorage.getItem(KEY)) || []).filter(d => DRUGS[d.drug] && typeof d.t === 'number').map((d, i) => ({
+    return (JSON.parse(localStorage.getItem(KEY)) || []).filter(d => (DRUGS[d.drug] || MEDS[d.drug]) && typeof d.t === 'number').map((d, i) => ({
       id: d.id || (d.t + '-' + i), drug: d.drug, t: d.t, mg: d.mg ?? (d.drug === 'para' ? 1000 : 400), ...(d.food !== undefined ? { food: d.food } : {}) }));
   } catch { return []; }
 }
@@ -351,11 +330,10 @@ function prunePlans(){   // drop plans more than 2 h in the past (missed)
 }
 const nextPlan = id => plans.filter(p => p.drug === id && p.t > Date.now() - 2*H).sort((a,b) => a.t - b.t)[0];
 // When to remind: the user's plan if there is one, otherwise the recommended time
-const dueTime = id => nextPlan(id)?.t ?? recommended(id, 0);
+const dueTime = id => isMed(id) ? medDue(id) : (nextPlan(id)?.t ?? recommended(id, 0));
 if (navigator.storage?.persist) navigator.storage.persist().then(ok => {
   document.getElementById('storageNote').textContent = ok
-    ? 'Your history is kept in this browser and won\'t be cleared automatically. It\'s lost only if you clear site data.'
-    : 'Your history is kept in this browser between visits. Download a backup if you clear browsing data.';
+    ? '' : 'Back up before clearing browser data.';
 });
 
 // ---------- timing ----------
@@ -409,6 +387,7 @@ function status(id, now = Date.now()){
 }
 // Problems with one dose given the rest of the history (for warnings)
 function problems(dose, list = doses){
+  if (!DRUGS[dose.drug]) return [];
   const d = DRUGS[dose.drug], mine = dosesOf(dose.drug, list), out = [];
   const i = mine.findIndex(x => x === dose || x.id === dose.id);
   const prev = mine[i-1];
@@ -549,6 +528,12 @@ function addDose(id, t, mg){
 }
 function warnText(dose){ const iss = problems(dose); return iss.length ? ` · Note: ${iss.join(' and ')}` : ''; }
 function take(id){
+  if (isMed(id)) {
+    alerts.delete(id); delete snoozeUntil[id];
+    const dose = addDose(id, Date.now(), 0);
+    toast(`Logged ${nameIn(id)} at ${fmtTime(dose.t)}`, () => { doses = doses.filter(d => d.id !== dose.id); save(); render(); });
+    return;
+  }
   const np = nextPlan(id), usedPlan = np && np.t < Date.now() + 3*H ? np : null;
   if (usedPlan) { plans = plans.filter(p => p !== usedPlan); savePlans(); }
   alerts.delete(id); delete snoozeUntil[id];
@@ -575,7 +560,7 @@ function setFood(dose, ate){
 }
 function logPast(id, t, mg){
   const dose = addDose(id, t, mg);
-  toast(`Logged ${DRUGS[id].name.toLowerCase()} at ${fmtDay(t)}${warnText(dose)}`, () => { doses = doses.filter(d => d.id !== dose.id); save(); render(); });
+  toast(`Logged ${nameIn(id)} at ${fmtDay(t)}${warnText(dose)}`, () => { doses = doses.filter(d => d.id !== dose.id); save(); render(); });
 }
 // Check a planned dose time against the rules (ignoring the plan being edited); suggest the earliest time that works
 function checkPlan(id, t, exceptId){
@@ -666,7 +651,7 @@ function renderChart(){
     svg.innerHTML = `<text x="${W/2}" y="${Ht/2}" text-anchor="middle" style="font-size:14px">Log a dose and its relief curve will appear here.</text>`;
     chartState = null; return;
   }
-  const all = doses.concat(projected(end));
+  const all = doses.filter(d => DRUGS[d.drug]).concat(projected(end));
   const times = []; for (let t = start; t <= end; t += 5*MIN) times.push(t);
   times.push(now); times.sort((a,b) => a - b);
   const pts = times.map(t => ({ t, ...valuesAt(t, now, all) }));
@@ -842,23 +827,25 @@ function ring(frac, id){
     <circle cx="29" cy="29" r="${r}" fill="none" style="stroke:var(--${id})" stroke-width="5" stroke-linecap="round"
       stroke-dasharray="${(c*frac).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 29 29)"/></svg>`;
 }
-function renderHero(){
-  const now = Date.now(), el = document.getElementById('hero');
-  if (!doses.length && !plans.length) {
-    el.innerHTML = `<div><div class="eyebrow">Getting started</div><div class="big">Start with paracetamol</div>
-      <div class="muted small">Take one now and tap "Took it". The app will time the ibuprofen to kick in as the paracetamol starts to fade.</div></div>`;
-    return;
-  }
-  const item = id => {
-    const s = status(id, now), plan = nextPlan(id), t = plan ? plan.t : s.rec, due = t <= now;
-    const what = plan ? 'planned' : (s.state === 'early' ? 'early OK now' : s.last ? 'recommended' : '');
-    return `<div class="next-item">
-      <div class="small"><span class="key" style="background:var(--${id})"></span>${DRUGS[id].name}</div>
-      <div class="big num">${due ? 'Now' : fmtTime(t)}</div>
-      <div class="muted small">${due ? (plan ? 'Planned dose is due' : 'Due') : `${fmtDate(t)} · in ${fmtLeft(t - now)}`}${what && !due ? ` · ${what}` : ''}${!due && !plan && s.early > now && s.early < t ? ` · earliest ${fmtTime(s.early)}` : ''}</div>
+
+function renderMeds(){
+  const el = document.getElementById('meds'), now = Date.now();
+  el.innerHTML = '<h3>Other medicines</h3>' + Object.entries(MEDS).map(([id, m]) => {
+    const last = dosesOf(id).at(-1), due = medDue(id);
+    let status;
+    if (!last) status = 'Not started';
+    else if (due <= now) status = `<span class="badge good"><i></i>Due</span>`;
+    else status = `Next <b class="num" style="color:var(--ink)">${fmtTime(due)}</b>${dayStart(due) !== dayStart(now) ? ` ${fmtDate(due)}` : ''} · in ${fmtLeft(due - now)}`;
+    if (snoozeUntil[id]) status = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
+    return `<div class="med" id="card-${id}" style="--c:var(--${id})">
+      <div class="med-main">
+        <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">every ${m.every} h</span></div>
+        <div class="small muted" style="margin-top:2px">${status}${last ? ` · last ${fmtDay(last.t)}` : ''}</div>
+      </div>
+      <button class="take" data-med="${id}">Took it</button>
     </div>`;
-  };
-  el.innerHTML = `<div style="width:100%"><div class="eyebrow">Next doses</div><div class="next-grid">${item('para')}${item('ibu')}</div></div>`;
+  }).join('');
+  el.querySelectorAll('[data-med]').forEach(b => b.onclick = () => take(b.dataset.med));
 }
 
 function renderLog(){
@@ -871,9 +858,9 @@ function renderLog(){
   const tb = document.getElementById('log');
   if (editing(tb)) return;
   tb.innerHTML = rows.length ? rows.map(d => {
-    const issues = problems(d), odd = d.mg !== DRUGS[d.drug].tabMg;
+    const issues = problems(d), odd = !!DRUGS[d.drug] && d.mg !== DRUGS[d.drug].tabMg;
     return `<tr>
-      <td><span class="key" style="background:var(--${d.drug})"></span>${DRUGS[d.drug].name}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
+      <td><span class="key" style="background:var(--${d.drug})"></span>${nameOf(d.drug)}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
       <td style="text-align:right">${dtPicker(d.t, d.id, -2, 0, 'past')}</td>
       <td style="width:1%"><button class="del" data-id="${d.id}" title="Delete">✕</button></td></tr>`; }).join('')
     : '<tr><td class="muted small">Nothing logged yet.</td></tr>';
@@ -886,7 +873,7 @@ function renderLog(){
   tb.querySelectorAll('.del').forEach(b => b.onclick = () => {
     const removed = doses.find(d => d.id === b.dataset.id);
     doses = doses.filter(d => d.id !== b.dataset.id); save(); render();
-    toast(`Deleted ${DRUGS[removed.drug].name.toLowerCase()} at ${fmtDay(removed.t)}`, () => { doses.push(removed); save(); render(); });
+    toast(`Deleted ${nameIn(removed.drug)} at ${fmtDay(removed.t)}`, () => { doses.push(removed); save(); render(); });
   });
 }
 
@@ -912,14 +899,14 @@ function renderPlans(){
     toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
   });
 }
-function render(){ prunePlans(); renderAlerts(); renderPlans(); renderHero(); renderDrug('para'); renderDrug('ibu'); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+function render(){ prunePlans(); renderAlerts(); renderPlans(); renderDrug('para'); renderDrug('ibu'); renderMeds(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
 
 // ---------- theme ----------
 const themeBtn = document.getElementById('themeBtn');
 function paintThemeBtn(){
   const t = document.documentElement.dataset.theme || 'auto';
-  themeBtn.textContent = { auto:'◐', light:'☀', dark:'☾' }[t];
-  themeBtn.title = `Theme: ${t} (click to change)`;
+  themeBtn.textContent = { auto:'◐  Auto theme', light:'☀  Light theme', dark:'☾  Dark theme' }[t];
+  themeBtn.title = 'Change theme';
 }
 themeBtn.onclick = () => {
   const order = ['auto','light','dark'], cur = document.documentElement.dataset.theme || 'auto';
@@ -936,7 +923,7 @@ const alerts = new Set(), snoozeUntil = {};
 const SNOOZE_MIN = 15;
 function snooze(id){
   snoozeUntil[id] = Date.now() + SNOOZE_MIN*MIN; alerts.delete(id);
-  toast(`Snoozed ${DRUGS[id].name.toLowerCase()} until ${fmtTime(snoozeUntil[id])}`, () => { delete snoozeUntil[id]; alerts.add(id); render(); });
+  toast(`Snoozed ${nameIn(id)} until ${fmtTime(snoozeUntil[id])}`, () => { delete snoozeUntil[id]; alerts.add(id); render(); });
   render();
 }
 function renderAlerts(){
@@ -946,8 +933,8 @@ function renderAlerts(){
   el.innerHTML = [...alerts].map(id => `
     <div class="alert">
       <span class="pulse" style="background:var(--${id})"></span>
-      <div class="alert-text"><b>${DRUGS[id].name} is due</b><span class="muted small">${tabsText(id)}${id === 'ibu' ? ' with food' : ''}</span></div>
-      <button class="take" data-take="${id}">Took it</button>
+      <div class="alert-text"><b>${nameOf(id)} ${isAre(id)} due</b><span class="muted small">${doseText(id)}</span></div>
+      <button class="take" style="--c:var(--${id})" data-take="${id}">Took it</button>
       <button data-snooze="${id}">Snooze ${SNOOZE_MIN} min</button>
       <button class="del" data-dismiss="${id}" title="Dismiss">✕</button>
     </div>`).join('');
@@ -983,26 +970,26 @@ async function notify(title, body, tag, actions = [], data = {}){
 }
 // What a notification button does, whether the app was open or just got opened by it
 function handleNoteAction({ action, drug, doseId }){
-  if (action === 'take' && DRUGS[drug]) take(drug);
-  else if (action === 'snooze' && DRUGS[drug]) snooze(drug);
+  if (action === 'take' && (DRUGS[drug] || MEDS[drug])) take(drug);
+  else if (action === 'snooze' && (DRUGS[drug] || MEDS[drug])) snooze(drug);
   else if (action === 'ate') { const d = doses.find(x => x.id === doseId); if (d) setFood(d, true); }
 }
 function remind(id){
   beep();
-  document.title = `⏰ ${DRUGS[id].name} due`;
-  document.getElementById('card-'+id).classList.add('flash');
+  document.title = `⏰ ${nameOf(id)} due`;
+  document.getElementById('card-'+id)?.classList.add('flash');
   alerts.add(id);
-  notify(`${DRUGS[id].name} is due now`, `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}.`, 'dose-'+id,
+  notify(`${nameOf(id)} ${isAre(id)} due now`, `${doseText(id)}.`, 'dose-'+id,
     [{ action:'take', title:'Took it' }, { action:'snooze', title:`Snooze ${SNOOZE_MIN} min` }], { drug:id });
 }
 function preRemind(id, due){
   beep();
-  document.title = `🔔 ${DRUGS[id].name} in ${LEAD_MIN} min`;
-  notify(`${DRUGS[id].name} in ${LEAD_MIN} minutes`, `At ${fmtTime(due)}: ${tabsText(id)}${id === 'ibu' ? '. Have something to eat ready' : ''}.`, 'soon-'+id);
+  document.title = `🔔 ${nameOf(id)} in ${LEAD_MIN} min`;
+  notify(`${nameOf(id)} in ${LEAD_MIN} minutes`, `At ${fmtTime(due)}: ${doseText(id)}.`, 'soon-'+id);
 }
 function tick(){
   const now = Date.now(); let anyDue = false, anySoon = false;
-  for (const id of Object.keys(DRUGS)) {
+  for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
     if (!dosesOf(id).length && !nextPlan(id)) continue;
     const due = dueTime(id);   // your plan if set, otherwise the recommended time
     if (due <= now) {
@@ -1025,8 +1012,8 @@ function tick(){
 }
 function updateNotifyState(){
   const s = document.getElementById('notifyState');
-  if (!('Notification' in window)) { s.textContent = 'This browser has no notifications; you\'ll get the sound and tab title only.'; return; }
-  s.textContent = { granted:'Notifications on.', denied:'Blocked in browser settings; you\'ll get the sound and tab title only.', default:'Not turned on yet.' }[Notification.permission];
+  if (!('Notification' in window)) { s.textContent = 'Not supported here'; return; }
+  s.textContent = { granted:'On', denied:'Blocked in browser settings', default:'Off' }[Notification.permission];
 }
 document.getElementById('testNotifyBtn').onclick = async () => {
   if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
@@ -1083,18 +1070,18 @@ let phone = (() => { try { return JSON.parse(localStorage.getItem(NTFY_KEY)) || 
 const newTopic = () => 'ptimer-' + [...crypto.getRandomValues(new Uint8Array(20))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 function phoneItems(){
   const now = Date.now(), items = [];
-  for (const id of Object.keys(DRUGS)) {
-    const due = (dosesOf(id).length || nextPlan(id)) ? dueTime(id) : null, name = DRUGS[id].name, food = id === 'ibu' ? ' with food' : '';
+  for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
+    const due = (dosesOf(id).length || nextPlan(id)) ? dueTime(id) : null, name = nameOf(id);
     if (due == null) continue;
     const slots = [
-      ['pre', due - LEAD_MIN*MIN, `${name} in ${LEAD_MIN} min`, `At ${fmtTime(due)}: ${tabsText(id)}${food}.`, 3, true],
-      ['due', due, `${name} is due`, `${tabsText(id)}${food}. Log it in the app when you take it.`, 4, false],
+      ['pre', due - LEAD_MIN*MIN, `${name} in ${LEAD_MIN} min`, `At ${fmtTime(due)}: ${doseText(id)}.`, 3, true],
+      ['due', due, `${name} ${isAre(id)} due`, `${doseText(id)}. Log it in the app when you take it.`, 4, false],
       ['again', due + 20*MIN, `${name} still due?`, `It was due at ${fmtTime(due)}. Log it in the app, or skip if you've decided not to take it.`, 3, true],
     ];
     for (const [k, at, title, message, priority, quietInSleep] of slots) {
       const seq = `${id}-${k}`;
       if (at < now + 20e3 || (quietInSleep && asleepAt(at))) continue;   // passed, or would wake you
-      items.push({ seq, at: Math.round(at / 1000), title, message, priority, tags: [id === 'para' ? 'large_blue_circle' : 'large_orange_circle'] });
+      items.push({ seq, at: Math.round(at / 1000), title, message, priority, tags: [{ para:'large_blue_circle', ibu:'large_orange_circle', amox:'pill', drops:'droplet' }[id]] });
     }
   }
   return items;
@@ -1114,7 +1101,7 @@ function syncPhone(force){
   clearTimeout(phoneTimer);
   phoneTimer = setTimeout(async () => {   // wait for edits to settle before sending
     if (phoneBusy) return; phoneBusy = true;
-    try { await relay(items); localStorage.setItem(NTFY_SENT, sig); setPhoneState(`Phone reminders up to date (${fmtTime(Date.now())}).`); }
+    try { await relay(items); localStorage.setItem(NTFY_SENT, sig); setPhoneState(`Up to date · ${fmtTime(Date.now())}`); }
     catch { setPhoneState("Couldn't reach the reminder relay. It will try again shortly."); }
     finally { phoneBusy = false; }
   }, 1500);
@@ -1129,13 +1116,13 @@ document.getElementById('phoneOn').onchange = async e => {
   if (e.target.checked) { phone = { on:true, topic: phone.topic || newTopic() }; localStorage.removeItem(NTFY_SENT); }
   else {
     try { await relay([]); } catch {}   // empty schedule = cancel everything
-    phone.on = false; localStorage.removeItem(NTFY_SENT); setPhoneState('Phone reminders off.');
+    phone.on = false; localStorage.removeItem(NTFY_SENT); setPhoneState('');
   }
   localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); paintPhone(); trackChanges(); syncPhone(true);
 };
 document.getElementById('phoneCopy').onclick = async () => { try { await navigator.clipboard.writeText(phone.topic); toast('Topic copied'); } catch { toast('Select the topic and copy it'); } };
 document.getElementById('phoneTest').onclick = async () => {
-  try { await relay([{ seq:'test', now:true, title:'Test from Pain relief timer', message:'Phone reminders are working.', priority:3, tags:['white_check_mark'] }]); toast('Test sent. It should appear in ntfy within a few seconds.'); }
+  try { await relay([{ seq:'test', now:true, title:'Test from Pain relief timer', message:'Phone reminders are working.', priority:3, tags:['white_check_mark'] }]); toast('Test sent to ntfy'); }
   catch { toast("Couldn't reach the reminder relay."); }
 };
 paintPhone();
@@ -1286,18 +1273,11 @@ fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).the
 }).catch(() => {});
 
 // ---------- install as an app ----------
-let swReg = null, installPrompt = null;
-const installBtn = document.getElementById('installBtn');
+let swReg = null;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'notification') handleNoteAction(e.data); });
 }
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
-installBtn.onclick = async () => {
-  if (!installPrompt) return;
-  installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; installBtn.hidden = true;
-};
-window.addEventListener('appinstalled', () => { installBtn.hidden = true; toast('Installed. Open it from the Start menu or taskbar.'); });
 // opened from a notification button while the app was closed
 { const q = new URLSearchParams(location.search);
   if (q.get('action')) { history.replaceState(null, '', location.pathname); setTimeout(() => handleNoteAction({ action:q.get('action'), drug:q.get('drug'), doseId:q.get('dose') }), 300); } }
