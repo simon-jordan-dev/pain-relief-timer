@@ -121,7 +121,9 @@
   .med-main { flex:1; min-width:0; }
   .med-name { display:flex; align-items:center; gap:8px; font-weight:600; font-size:.95rem; }
   .med .take { padding:9px 16px; font-size:.88rem; }
-  .app-foot { display:flex; justify-content:center; }
+  .app-foot { display:flex; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap; }
+  .dev-row { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
+  .dev-row:last-child { border-bottom:0; }
   .chart-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
   h3 { margin:0; font-size:.95rem; font-weight:600; }
   .now-vals { display:flex; gap:14px; font-size:.82rem; font-variant-numeric:tabular-nums; align-items:center; }
@@ -296,8 +298,16 @@
       <div class="field"><label>Notifications</label>
         <div class="row"><button id="testNotifyBtn">Test</button><span class="small muted" id="notifyState"></span></div></div>
       <div class="field"><label>Sync</label>
-        <div id="syncOff" class="row"><button id="syncStart">New code</button><input id="syncCode" placeholder="or enter code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" class="num" style="flex:1;min-width:170px;letter-spacing:.05em"><button id="syncJoin">Join</button></div>
-        <div id="syncOn" class="row" hidden><code id="syncShow" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all;letter-spacing:.05em"></code><button id="syncCopy">Copy</button><button id="syncStop">Stop</button></div>
+        <div id="syncOff">
+          <div class="row"><input id="syncCode" placeholder="Pairing number" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" class="num" style="flex:1;min-width:150px;letter-spacing:.08em;font-size:1.05rem"><button id="syncJoin">Join</button></div>
+          <div class="small muted" style="margin-top:6px">Get the number from <b>Pair a device</b> on your other device. <button class="link" id="syncStart">First device? Start syncing here</button></div>
+        </div>
+        <div id="syncOn" hidden>
+          <div class="row"><button id="pairBtn">Pair a device</button><span id="pairShow" class="num" style="font-size:1.3rem;font-weight:700;letter-spacing:.08em"></span></div>
+          <div id="syncDevs" class="small" style="margin-top:10px"></div>
+          <div class="row small" style="margin-top:8px;gap:14px"><button class="link" id="syncNowBtn">Sync now</button><button class="link" id="syncRepair">Re-sync this device</button><button class="link" id="syncCopy">Copy long code</button><button class="link" id="syncStop">Stop syncing</button></div>
+          <code id="syncShow" hidden></code>
+        </div>
         <div class="small muted" id="syncState" style="margin-top:6px"></div></div>
       <div class="field"><label>Phone reminders (ntfy)</label>
         <div class="row"><label class="small" style="display:flex;gap:8px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="phoneOn"> On</label></div>
@@ -309,7 +319,7 @@
     </div>
   </details>
 
-  <footer class="app-foot"><button class="icon-btn" id="themeBtn"></button></footer>
+  <footer class="app-foot"><span class="small muted" id="footSync"></span><button class="icon-btn" id="themeBtn"></button></footer>
 </main>
 <div id="toast"></div>
 
@@ -1367,7 +1377,12 @@ paintPhone();
 // ---------- sync between devices ----------
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
-const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync';
+const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
+const APP_VERSION = 13;
+const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
+const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
+  : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
+let devices = {};
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 var syncSt = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || null; } catch { return null; } })() || { space:'', meta:{}, set:{}, last:0 };
 let syncedOnce = false, syncBusy = false, syncAgain = false, syncTimer = null;
@@ -1434,14 +1449,15 @@ async function syncNow(){
     const recs = Object.entries(syncSt.meta).flatMap(([id, m]) =>
       m.del ? [{ id, k: m.k, u: m.u, del: true }] : byId.has(id) ? [{ id, k: m.k, u: m.u, data: recData(m.k, byId.get(id)) }] : []);
     const set = Object.fromEntries(Object.entries(syncSt.set).map(([name, s]) => [name, { u: s.u, v: settingVal(name) }]));
-    const r = await fetch(SYNC_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ space: syncSt.space, recs, set }) });
+    const r = await fetch(SYNC_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ space: syncSt.space, recs, set, dev: { id: DEV_ID, name: DEV_NAME, ver: APP_VERSION } }) });
     if (!r.ok) throw new Error('sync ' + r.status);
-    const changed = applyRemote(await r.json());
+    const state = await r.json(), changed = applyRemote(state);
+    devices = state.dev || {};
     syncSt.last = Date.now(); saveSync(); syncedOnce = true;
-    setSyncState(`Synced ${fmtTime(syncSt.last)}.`);
+    setSyncState(''); paintDevices();
     if (changed) { notified = {}; warned = {}; }
     render();
-  } catch { setSyncState(`Couldn't reach the sync service${syncSt.last ? `; last synced ${fmtDay(syncSt.last)}` : ''}. Retrying.`); }
+  } catch { setSyncState(`Couldn't reach the sync service${syncSt.last ? `; last synced ${fmtDay(syncSt.last)}` : ''}. Retrying.`); paintDevices(); }
   finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncNow(); } }
 }
 // Two copies of the same dose (logged on both devices before pairing): keep the first
@@ -1454,11 +1470,24 @@ function dedupe(){
   if (n) save();
   return n;
 }
+// Who's syncing: each device's last sync and app version, so a phone that fell behind is easy to spot
+function paintDevices(){
+  const foot = document.getElementById('footSync'), el = document.getElementById('syncDevs'), now = Date.now();
+  if (!syncSt.space) { foot.textContent = ''; el.innerHTML = ''; return; }
+  const stale = !syncSt.last || now - syncSt.last > 5*MIN;
+  foot.innerHTML = syncSt.last ? `${stale ? '⚠ ' : ''}Synced ${fmtDay(syncSt.last).replace(fmtDate(now) + ' ', '')}` : 'Not synced yet';
+  foot.style.color = stale ? 'var(--crit)' : '';
+  const ago = t => now - t < 2*MIN ? 'just now' : now - t < H ? `${Math.round((now - t) / MIN)} min ago` : fmtDay(t);
+  el.innerHTML = Object.entries(devices).sort((a, b) => b[1].last - a[1].last).map(([id, d]) => `<div class="dev-row">
+    <span>${d.name.replace(/[<&]/g, '')}${id === DEV_ID ? ' <span class="muted">(this one)</span>' : ''}</span>
+    <span class="muted num">${ago(d.last)}${d.ver < APP_VERSION ? ` · <span style="color:var(--crit)">old version, open it to update</span>` : ''}</span></div>`).join('');
+}
 function paintSync(){
   const on = !!syncSt.space;
   document.getElementById('syncOff').hidden = on; document.getElementById('syncOn').hidden = !on;
   document.getElementById('syncShow').textContent = on ? fmtCode(syncSt.space) : '';
   if (!on) setSyncState('');
+  paintDevices();
 }
 async function startSync(space, joining){
   syncSt = { space, meta:{}, set:{}, last:0 }; saveSync();
@@ -1470,20 +1499,51 @@ async function startSync(space, joining){
   await syncNow();
   if (joining && syncedOnce) {
     const n = dedupe(); if (n) await syncNow();
-    toast(`Synced with your other device${n ? `; removed ${plural(n, 'duplicate dose')}` : ''}`);
+    toast(`In sync with your other devices${n ? `; removed ${plural(n, 'duplicate dose')}` : ''}`);
   }
 }
 document.getElementById('syncStart').onclick = () => {
   const code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => CODE_CHARS[b % CODE_CHARS.length]).join('');
   startSync(code, false);
 };
-document.getElementById('syncJoin').onclick = () => {
-  const code = document.getElementById('syncCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 16) { toast('The code has 16 letters and numbers. Check it and try again.'); return; }
+document.getElementById('syncJoin').onclick = async () => {
+  const raw = document.getElementById('syncCode').value, digits = raw.replace(/\D/g, ''), code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let space = null;
+  if (/^\d{8}$/.test(digits) && digits.length === raw.replace(/[\s-]/g, '').length) {
+    try {
+      const r = await fetch(PAIR_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ pair: digits }) });
+      if (r.status === 404) return toast('That number has expired or was already used. Make a new one on your other device.');
+      if (!r.ok) throw 0;
+      space = (await r.json()).space;
+    } catch { return toast("Couldn't reach the sync service. Check your connection."); }
+  } else if (code.length === 16) space = code;
+  else return toast('Enter the 8-digit pairing number from your other device.');
   document.getElementById('syncCode').value = '';
-  startSync(code, true);
+  startSync(space, true);
 };
-document.getElementById('syncCopy').onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(syncSt.space)); toast('Sync code copied'); } catch { toast('Select the code and copy it'); } };
+let pairTimer = null;
+document.getElementById('pairBtn').onclick = async () => {
+  const show = document.getElementById('pairShow');
+  show.textContent = '…';
+  try {
+    const r = await fetch(PAIR_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ make: syncSt.space }) });
+    if (!r.ok) throw 0;
+    const { pair } = await r.json(), until = Date.now() + 10*MIN;
+    clearInterval(pairTimer);
+    const paint = () => {
+      const left = until - Date.now();
+      if (left <= 0) { show.innerHTML = ''; clearInterval(pairTimer); return; }
+      show.innerHTML = `${pair.slice(0, 4)} ${pair.slice(4)} <span class="small muted" style="font-weight:400;letter-spacing:0">enter on the other device · ${Math.ceil(left / MIN)} min</span>`;
+    };
+    paint(); pairTimer = setInterval(paint, 15e3);
+  } catch { show.textContent = ''; toast("Couldn't reach the sync service. Check your connection."); }
+};
+document.getElementById('syncNowBtn').onclick = () => { setSyncState('Syncing…'); syncNow(); };
+document.getElementById('syncRepair').onclick = async () => {
+  if (!confirm('Re-sync this device? It reloads everything from your other devices. Doses only on this device are kept and shared.')) return;
+  await startSync(syncSt.space, true);
+};
+document.getElementById('syncCopy').onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(syncSt.space)); toast('Long sync code copied'); } catch { toast(fmtCode(syncSt.space)); } };
 document.getElementById('syncStop').onclick = () => {
   if (!confirm('Stop syncing on this device? Your history stays here; it just stops updating from your other device.')) return;
   syncSt = { space:'', meta:{}, set:{}, last:0 }; saveSync(); syncedOnce = false; paintSync();
@@ -1493,6 +1553,16 @@ if (syncSt.space) syncNow();
 setInterval(() => { if (!document.hidden) syncNow(); }, 30e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
 window.addEventListener('online', () => syncNow());
+async function checkUpdate(){
+  try {
+    const html = await (await fetch(location.pathname, { cache:'no-store' })).text();
+    const v = +(html.match(/const APP_VERSION = (\d+);/) || [])[1];
+    if (v > APP_VERSION && !document.querySelector('.clock-back') && !editing(document.body)) location.reload();
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+setInterval(() => { if (!document.hidden) checkUpdate(); }, 30*60e3);
+setInterval(paintDevices, 60e3);
 
 // ---------- bring over data from an older copy (import.json next to the app, used once) ----------
 fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(data => {

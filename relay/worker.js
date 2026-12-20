@@ -49,11 +49,34 @@ async function sync(env, body) {
     const s = body.set?.[name], v = s && cleanSetting(name, s.v);
     if (v && Number.isFinite(+s.u) && (!cur.set[name] || +s.u > cur.set[name].u)) { cur.set[name] = { u: +s.u, v }; changed = true; }
   }
-  const now = Date.now();   // forget deletions after 30 days and doses after 90
+  const now = Date.now();
+  // Devices that use this space: when each last synced and which app version it runs
+  const dev = body.dev;
+  if (dev && RID.test(String(dev.id || ''))) {
+    cur.dev = cur.dev || {};
+    cur.dev[dev.id] = { name: String(dev.name || 'Device').slice(0, 24), ver: +dev.ver || 0, last: now };
+    for (const [id, d] of Object.entries(cur.dev)) if (d.last < now - 30 * 864e5) delete cur.dev[id];
+    changed = true;
+  }
+  // forget deletions after 30 days and doses after 90
   for (const [id, r] of Object.entries(cur.recs))
     if ((r.del && r.u < now - 30 * 864e5) || (!r.del && r.data.t < now - 90 * 864e5)) { delete cur.recs[id]; changed = true; }
   if (changed) await env.SCHED.put(key, JSON.stringify(cur));
   return [200, cur];
+}
+// Pairing numbers: 8 digits that stand for a sync space for 10 minutes, usable once
+async function pair(env, body) {
+  if (SPACE.test(String(body?.make || ''))) {
+    const digits = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e8).padStart(8, '0');
+    await env.SCHED.put('pair:' + digits, body.make, { expirationTtl: 600 });
+    return [200, { pair: digits, ttl: 600 }];
+  }
+  const digits = String(body?.pair || '');
+  if (!/^\d{8}$/.test(digits)) return [400, { error: 'bad request' }];
+  const space = await env.SCHED.get('pair:' + digits);
+  if (!space) return [404, { error: 'not found' }];
+  await env.SCHED.delete('pair:' + digits);
+  return [200, { space }];
 }
 const load = async env => JSON.parse(await env.SCHED.get('sched') || '{}');
 
@@ -66,9 +89,11 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST' || !ok) return reply(403, { error: 'forbidden' });
     let body; try { body = await req.json(); } catch { return reply(400, { error: 'bad json' }); }
-    if (new URL(req.url).pathname === '/sync') return reply(...await sync(env, body));
+    const path = new URL(req.url).pathname;
+    if (path === '/sync') return reply(...await sync(env, body));
+    if (path === '/pair') return reply(...await pair(env, body));
     const { topic, items } = body || {};
-    if (!TOPIC.test(topic || '') || !Array.isArray(items) || items.length > 12 || items.some(it => !SEQ.test(String(it?.seq || ''))))
+    if (!TOPIC.test(topic || '') || !Array.isArray(items) || items.length > 30 || items.some(it => !SEQ.test(String(it?.seq || ''))))
       return reply(400, { error: 'bad request' });
     const now = Math.floor(Date.now() / 1000), sent = [];
     for (const it of items.filter(it => it.now)) sent.push((await send(topic, clean(it))).status);
