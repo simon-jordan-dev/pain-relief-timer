@@ -1065,7 +1065,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tick
 // ---------- phone reminders via ntfy ----------
 // ntfy.sh refuses posts from web pages, so the app sends its upcoming reminders to a tiny relay (relay/worker.js),
 // which keeps them and sends each to ntfy.sh on time. Every send replaces the whole schedule, so changes and cancellations are instant.
-const RELAY_URL = '__RELAY_URL__';
+const RELAY_URL = 'https://pain-timer-relay.breath-bar-keys.workers.dev/';
 const NTFY_KEY = 'painTimer.ntfy.v1', NTFY_SENT = 'painTimer.ntfy.sent';
 let phone = (() => { try { return JSON.parse(localStorage.getItem(NTFY_KEY)) || { on:false, topic:'' }; } catch { return { on:false, topic:'' }; } })();
 const newTopic = () => 'ptimer-' + [...crypto.getRandomValues(new Uint8Array(20))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');

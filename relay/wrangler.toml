@@ -7,4 +7,4 @@ crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "SCHED"
-id = "__KV_ID__"
+id = "025c9dce9d3c49f68c27fec725dc8b69"
