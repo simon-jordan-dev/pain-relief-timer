@@ -85,7 +85,7 @@
   .take::before { content:"✓"; font-weight:800; }
   .take:hover { background:color-mix(in srgb, var(--c, #555) 68%, #000); }
   .take:active { transform:translateY(1px); }
-  /* At the 24 h limit: a quiet outline button, so it is clear another dose would go over */
+  /* At the daily limit: a quiet outline button, so it is clear another dose would go over */
   .take.early { background:transparent; color:var(--muted); box-shadow:inset 0 0 0 1.5px var(--line); font-weight:600; }
   .take.early::before { content:"⏳"; font-weight:400; }
   .take.early:hover { background:var(--soft); color:var(--ink); }
@@ -374,7 +374,7 @@ const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu
 // than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
 // if a dose no longer fits before bedtime, the next one is the following morning.
 const MED_MIN_GAP = 4, MED_BEFORE_BED = 30*MIN;
-// Total taken since you woke up (what the cards show). The safety check still uses any 24 h window.
+// Total taken since you woke up. The daily limits count the same way: each waking day starts fresh at wake-up.
 const mgToday = (id, now = Date.now()) => { const w = wakeBefore(now); return dosesOf(id).filter(x => x.t >= w && x.t <= now).reduce((s, x) => s + x.mg, 0); };
 function wakeBefore(t){   // when the waking day containing t began
   let best = -Infinity;
@@ -431,18 +431,19 @@ if (navigator.storage?.persist) navigator.storage.persist().then(ok => {
 
 // ---------- timing ----------
 const dosesOf = (id, list = doses) => list.filter(d => d.drug === id).sort((a,b) => a.t - b.t);
-const windowAt = (mine, t) => mine.filter(x => x.t > t - 24*H && x.t <= t);
+const windowAt = (mine, t) => { const w = wakeBefore(t); return mine.filter(x => x.t >= w && x.t <= t); };   // doses of the waking day containing t
+function nextWake(t){ let best = Infinity; for (const k of [0, 1, 2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d)[1]; if (b > t) best = Math.min(best, b); } return best; }
 function fitsCap(id, mine, t, mgNext){
   const w = windowAt(mine, t), d = DRUGS[id];
   return (!d.maxDoses || w.length + 1 <= d.maxDoses) && w.reduce((s,x) => s + x.mg, 0) + mgNext <= d.maxMg;
 }
-// Earliest time ≥ from at which the gap rule (kind: 'minGap' | 'recGap') and the 24 h caps are both met.
+// Earliest time ≥ from at which the gap rule (kind: 'minGap' | 'recGap') and the daily limits are both met.
 function nextTime(id, kind, from = Date.now(), list = doses, mgNext = mgOf(id)){
   const d = DRUGS[id], mine = dosesOf(id, list);
   if (!mine.length) return from;
   const last = mine.at(-1);
   let t = Math.max(from, last.t + d[kind](last.mg)*H);
-  for (let g = 0; g < 50 && !fitsCap(id, mine, t, mgNext); g++) t = windowAt(mine, t)[0].t + 24*H;
+  for (let g = 0; g < 50 && !fitsCap(id, mine, t, mgNext); g++) t = nextWake(t);   // limit reached: the next waking day
   return t;
 }
 const earliest = (id, from, list, mg) => nextTime(id, 'minGap', from, list, mg);
@@ -486,9 +487,9 @@ function problems(dose, list = doses){
   const prev = mine[i-1];
   if (prev && dose.t - prev.t < d.minGap(prev.mg)*H) out.push(`less than ${d.minGap(prev.mg)} h after the previous dose`);
   const w = windowAt(mine, dose.t);
-  if (d.maxDoses && w.length > d.maxDoses) out.push(`more than ${d.maxDoses} doses in 24 h`);
+  if (d.maxDoses && w.length > d.maxDoses) out.push(`more than ${d.maxDoses} doses in a day`);
   const mg = w.reduce((s,x) => s + x.mg, 0);
-  if (mg > d.maxMg) out.push(`${mg} mg in 24 h (limit ${d.maxMg} mg)`);
+  if (mg > d.maxMg) out.push(`${mg} mg that day (limit ${d.maxMg} mg)`);
   return out;
 }
 
@@ -644,15 +645,15 @@ function take(id, quiet = false){
     ]);
   } else toast(`Logged paracetamol at ${fmtTime(dose.t)}${warnText(dose)}`, undo);
 }
-// Before logging a painkiller that would go over the 24 h limit, say so and ask
+// Before logging a painkiller that would go over the daily limit, say so and ask
 function tooEarly(id, now = Date.now()){
   const s = status(id, now);
   if (s.state !== 'wait') return null;
   const d = DRUGS[id], name = d.name.toLowerCase();
   const why = s.capBound
-    ? `That would take you over ${d.maxMg} mg of ${name} in 24 hours.`
+    ? `That would take you over ${d.maxMg} mg of ${name} today (since you woke at ${fmtTime(wakeBefore(now))}).`
     : `Another ${name} now would break the daily limit.`;
-  return `${why} You can take the next one from <b>${fmtDay(s.early)}</b>, when your earliest doses drop out of the 24-hour window.`;
+  return `${why} The limit starts again when you wake up: <b>${fmtDay(s.early)}</b>.`;
 }
 function checkFirst(ids, go){
   const msgs = ids.map(id => tooEarly(id)).filter(Boolean);
@@ -972,8 +973,8 @@ function renderDrug(id){
     when = fmtWhen(s.rec); sub = `Due in ${fmtLeft(s.rec - now)}`;
     if (nextPlan(id)) sub = `Planned for ${fmtDay(nextPlan(id).t)}`;
   } else {
-    if (s.capBound) badge = `<span class="badge crit"><i></i>24 h limit</span>`;
-    when = fmtWhen(s.early); sub = `Earliest, in ${fmtLeft(s.early - now)}${s.capBound ? ' · doses from before you woke still count until then' : ''}`;
+    if (s.capBound) badge = `<span class="badge crit"><i></i>Daily limit</span>`;
+    when = fmtWhen(s.early); sub = `Earliest, in ${fmtLeft(s.early - now)}${s.capBound ? ' · daily limit reached, starts again when you wake' : ''}`;
     if (nextPlan(id)) sub += ` · planned ${fmtDay(nextPlan(id).t)}`;
   }
   if (snoozeUntil[id]) sub = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
@@ -1448,7 +1449,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
