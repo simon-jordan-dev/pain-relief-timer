@@ -1277,7 +1277,12 @@ fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).the
   }
   if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; trackChanges(); }
   save(); localStorage.setItem('painTimer.imported', data.id); render();
-  toast(`Brought over your old history${added ? ` (${plural(added, 'new dose')})` : ''} and sleep hours`);
+  if (added || data.sleep) toast(`Brought over your old history${added ? ` (${plural(added, 'new dose')})` : ''} and sleep hours`);
+  // join a sync code set up for this device; replaceLocal drops this copy's stale history first
+  if (/^[A-Z0-9]{16}$/.test(data.sync || '') && syncSt.space !== data.sync) {
+    if (data.replaceLocal) { doses = []; plans = []; localStorage.setItem(KEY, '[]'); localStorage.setItem(PLAN_KEY, '[]'); }
+    startSync(data.sync, true);
+  }
 }).catch(() => {});
 
 // ---------- install as an app ----------
