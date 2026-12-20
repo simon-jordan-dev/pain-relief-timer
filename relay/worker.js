@@ -5,16 +5,17 @@
 // An item with now:true is sent straight away (test button).
 // POST /sync { space, recs:[{ id, k:'d'|'p', u, del?, data? }], set:{ name:{ u, v } } } merges a device's history into the
 // shared copy for that sync code (newest change wins per record) and returns the merged copy.
-const ALLOWED = ['https://simon-jordan-dev.github.io', 'http://localhost:8765'];
+// 'null' is the app opened straight from its file on the PC (file:// pages have no web address)
+const ALLOWED = ['https://simon-jordan-dev.github.io', 'http://localhost:8765', 'null'];
 const TOPIC = /^ptimer-[a-z0-9]{16,40}$/, SEQ = /^[a-z0-9-]{1,40}$/;
 
 const clean = it => ({ seq: String(it.seq), title: String(it.title || '').slice(0, 120), message: String(it.message || '').slice(0, 500),
   priority: Math.min(5, Math.max(1, +it.priority || 3)), tags: (Array.isArray(it.tags) ? it.tags : []).slice(0, 3).map(String) });
 const send = (topic, it) => fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ topic, sequence_id: it.seq, title: it.title, message: it.message, priority: it.priority, tags: it.tags }) });
-const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone'];
+const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone', 'para'];
 function cleanData(k, d) {
-  if (!d || !['para', 'ibu'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
+  if (!d || !['para', 'ibu', 'amox', 'drops'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
   const out = { id: String(d.id), drug: d.drug, t: +d.t, mg: +d.mg };
   if (k === 'd' && typeof d.food === 'boolean') out.food = d.food;
   return out;
@@ -22,6 +23,7 @@ function cleanData(k, d) {
 function cleanSetting(name, v) {
   if (name === 'sleep') return /^\d\d:\d\d$/.test(v?.from) && /^\d\d:\d\d$/.test(v?.to) ? { from: v.from, to: v.to } : null;
   if (name === 'phone') return v && typeof v.on === 'boolean' && (v.topic === '' || TOPIC.test(v.topic || '')) ? { on: v.on, topic: v.topic } : null;
+  if (name === 'para') return v && (v.tabs === 1 || v.tabs === 2) ? { tabs: v.tabs } : null;
   return null;
 }
 async function sync(env, body) {
@@ -53,7 +55,7 @@ const load = async env => JSON.parse(await env.SCHED.get('sched') || '{}');
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '', ok = ALLOWED.includes(origin);
-    const cors = { 'Access-Control-Allow-Origin': ok ? origin : ALLOWED[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    const cors = { 'Access-Control-Allow-Origin': origin === 'null' ? '*' : ok ? origin : ALLOWED[0], 'Access-Control-Allow-Methods': 'POST, OPTIONS',
                    'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' };
     const reply = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });

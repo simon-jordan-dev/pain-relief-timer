@@ -255,6 +255,8 @@
     <div class="body">
       <div class="field"><label>Sleep hours</label>
         <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div></div>
+      <div class="field"><label>Paracetamol per dose</label>
+        <select id="paraTabs"><option value="1">1 tablet (500 mg), every 4 h</option><option value="2">2 tablets (1000 mg), every 6 h</option></select></div>
       <div class="field"><label>Notifications</label>
         <div class="row"><button id="testNotifyBtn">Test</button><span class="small muted" id="notifyState"></span></div></div>
       <div class="field"><label>Sync</label>
@@ -281,14 +283,18 @@ const KEY = 'painTimer.doses.v1', THEME_KEY = 'painTimer.theme';
 const LEAD_MIN = 10;
 
 // ---------- rules ----------
-// minGap: hard minimum between doses (label). recGap: recommended spacing (even cover across the day).
-// Ibuprofen: fixed at the 2400 mg/day maximum (6 × 400 mg, at least 4 h apart)
+// minGap: hard minimum between doses. recGap: recommended spacing. maxMg: limit in any 24 h.
+// Paracetamol (adult over 50 kg): 500 mg–1 g every 4–6 h, never sooner than 4 h, at most 4 g in 24 h.
+//   Packs say "max 4 doses" because a dose is 2 tablets (1 g); the real limit is the 4 g.
+//   1 tablet per dose: recommended every 4 h (6 × 500 = 3 g). 2 tablets: every 6 h (4 × 1 g = 4 g).
+// Ibuprofen: 400 mg at least 4 h apart, at most 2400 mg in 24 h (6 doses).
 const regimen = { maxDoses:6, maxMg:2400, recH:4 };
+const PARA_KEY = 'painTimer.paraTabs.v1';
+let paraTabs = localStorage.getItem(PARA_KEY) === '2' ? 2 : 1;
 
-// One tablet per dose for both drugs.
 const DRUGS = {
-  para: { name:'Paracetamol', tabMg:500, maxDoses:4, maxMg:4000, ka:2.0, ke:0.30,
-          minGap: () => 4, recGap: () => 6 },
+  para: { name:'Paracetamol', tabMg:500, maxMg:4000, ka:2.0, ke:0.30,
+          minGap: () => 4, recGap: () => paraTabs === 2 ? 6 : 4 },
   ibu:  { name:'Ibuprofen', tabMg:400, ka:1.0, ke:0.22,
           get maxDoses(){ return regimen.maxDoses; }, get maxMg(){ return regimen.maxMg; },
           minGap: () => 4, recGap: () => regimen.recH },
@@ -304,7 +310,7 @@ const nameOf = id => (DRUGS[id] || MEDS[id])?.name ?? id;
 const nameIn = id => MEDS[id]?.inText ?? nameOf(id).toLowerCase();
 const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
 const medDue = id => { const last = dosesOf(id).at(-1); return last ? shiftAwake(last.t + MEDS[id].every*H) : null; };
-const mgOf = id => DRUGS[id]?.tabMg ?? 0;
+const mgOf = id => id === 'para' ? 500 * paraTabs : (DRUGS[id]?.tabMg ?? 0);
 const color = id => getComputedStyle(document.documentElement).getPropertyValue('--' + id).trim();
 // Relative strength per dose (1 = one full standard dose), with diminishing returns
 const strength = (drug, mg) => drug === 'para' ? (mg >= 1000 ? 0.7 : 0.6 * mg / 500) : (mg >= 800 ? 1.15 : mg / 400);
@@ -341,7 +347,7 @@ const dosesOf = (id, list = doses) => list.filter(d => d.drug === id).sort((a,b)
 const windowAt = (mine, t) => mine.filter(x => x.t > t - 24*H && x.t <= t);
 function fitsCap(id, mine, t, mgNext){
   const w = windowAt(mine, t), d = DRUGS[id];
-  return w.length + 1 <= d.maxDoses && w.reduce((s,x) => s + x.mg, 0) + mgNext <= d.maxMg;
+  return (!d.maxDoses || w.length + 1 <= d.maxDoses) && w.reduce((s,x) => s + x.mg, 0) + mgNext <= d.maxMg;
 }
 // Earliest time ≥ from at which the gap rule (kind: 'minGap' | 'recGap') and the 24 h caps are both met.
 function nextTime(id, kind, from = Date.now(), list = doses, mgNext = mgOf(id)){
@@ -393,7 +399,7 @@ function problems(dose, list = doses){
   const prev = mine[i-1];
   if (prev && dose.t - prev.t < d.minGap(prev.mg)*H) out.push(`less than ${d.minGap(prev.mg)} h after the previous dose`);
   const w = windowAt(mine, dose.t);
-  if (w.length > d.maxDoses) out.push(`more than ${d.maxDoses} doses in 24 h`);
+  if (d.maxDoses && w.length > d.maxDoses) out.push(`more than ${d.maxDoses} doses in 24 h`);
   const mg = w.reduce((s,x) => s + x.mg, 0);
   if (mg > d.maxMg) out.push(`${mg} mg in 24 h (limit ${d.maxMg} mg)`);
   return out;
@@ -517,7 +523,7 @@ function openClock(t0, { from = -2, to = 2, mode = 'future' } = {}, done){
   document.addEventListener('keydown', key, true);
   draw(); box.focus();
 }
-const tabsText = (id, mg = mgOf(id)) => `1 tablet (${mg} mg)`;
+const tabsText = (id, mg = mgOf(id)) => { const n = Math.round(mg / DRUGS[id].tabMg); return `${n} tablet${n === 1 ? '' : 's'} (${mg} mg)`; };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // ---------- actions ----------
@@ -810,12 +816,12 @@ function renderDrug(id){
   const prog = s.last ? Math.min(1, (now - s.last.t) / span) : 1;
   const mark = s.last && s.rec > s.early ? Math.min(1, (s.early - s.last.t) / span) : null;
   el.innerHTML = `
-    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${d.tabMg} mg${id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
+    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${mgOf(id)} mg${id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
     <div class="when num">${when}</div>
     <div class="small muted">${sub}</div>
     <div class="bar"><i style="width:${Math.round(prog*100)}%"></i>${mark != null ? `<b style="left:${(mark*100).toFixed(1)}%" title="Earliest allowed"></b>` : ''}</div>
     <div class="foot">
-      <span class="small muted num">${s.doseCount} of ${d.maxDoses} in 24 h</span>
+      <span class="small muted num" title="In the last 24 hours">${s.mgUsed} of ${d.maxMg} mg in 24 h</span>
       <button class="take">Took it</button>
     </div>`;
   el.querySelector('.take')?.addEventListener('click', () => take(id));
@@ -852,13 +858,13 @@ function renderLog(){
   const now = Date.now(), rows = doses.filter(d => d.t > now - 24*H).sort((a,b) => b.t - a.t);
   document.getElementById('totals').innerHTML = rows.length ? ['para','ibu'].map(id => {
     const w = windowAt(dosesOf(id), now), d = DRUGS[id], mg = w.reduce((s,x) => s + x.mg, 0);
-    const over = w.length > d.maxDoses || mg > d.maxMg;
-    return `<span class="num" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${w.length}/${d.maxDoses}</span>`;
+    const over = (d.maxDoses && w.length > d.maxDoses) || mg > d.maxMg;
+    return `<span class="num" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${mg / 1000}/${d.maxMg / 1000} g</span>`;
   }).join('') : '';
   const tb = document.getElementById('log');
   if (editing(tb)) return;
   tb.innerHTML = rows.length ? rows.map(d => {
-    const issues = problems(d), odd = !!DRUGS[d.drug] && d.mg !== DRUGS[d.drug].tabMg;
+    const issues = problems(d), odd = !!DRUGS[d.drug] && d.mg !== mgOf(d.drug);
     return `<tr>
       <td><span class="key" style="background:var(--${d.drug})"></span>${nameOf(d.drug)}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
       <td style="text-align:right">${dtPicker(d.t, d.id, -2, 0, 'past')}</td>
@@ -1040,6 +1046,13 @@ sf.onchange = st.onchange = () => {
   sleep = { from: sf.value, to: st.value }; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); trackChanges();
   notified = {}; warned = {}; render();
 };
+const paraSel = document.getElementById('paraTabs');
+paraSel.value = String(paraTabs);
+paraSel.onchange = () => {
+  paraTabs = +paraSel.value; localStorage.setItem(PARA_KEY, String(paraTabs));
+  plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); savePlans(); trackChanges();
+  notified = {}; warned = {}; render();
+};
 document.getElementById('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ doses, plans: plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})), sleep }, null, 1)], { type:'application/json' }));
@@ -1137,7 +1150,7 @@ let syncedOnce = false, syncBusy = false, syncAgain = false, syncTimer = null;
 const recData = (k, r) => k === 'd'
   ? { id:r.id, drug:r.drug, t:r.t, mg:r.mg, ...(typeof r.food === 'boolean' ? { food:r.food } : {}) }
   : { id:r.id, drug:r.drug, t:r.t, mg:r.mg };
-const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : { on:phone.on, topic:phone.topic };
+const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : name === 'para' ? { tabs:paraTabs } : { on:phone.on, topic:phone.topic };
 const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(syncSt));
 const fmtCode = c => c.replace(/(.{4})(?=.)/g, '$1-');
 // Compare what's stored now with what was last recorded, and stamp anything new, changed or deleted
@@ -1149,7 +1162,7 @@ function trackChanges(){
     if (!m || m.h !== h || m.del) { syncSt.meta[r.id] = { k, u: now, h }; changed = true; }
   }
   for (const [id, m] of Object.entries(syncSt.meta)) if (!seen.has(id) && !m.del) { syncSt.meta[id] = { k: m.k, u: now, del: true }; changed = true; }
-  for (const name of ['sleep', 'phone']) {
+  for (const name of ['sleep', 'phone', 'para']) {
     const h = JSON.stringify(settingVal(name));
     if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: now, h }; changed = true; }
   }
@@ -1176,6 +1189,7 @@ function applyRemote(state){
     if ((syncSt.set[name]?.u ?? 0) >= s.u) continue;
     if (name === 'sleep') { sleep = s.v; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
     if (name === 'phone') { phone = s.v; localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); localStorage.removeItem(NTFY_SENT); paintPhone(); }
+    if (name === 'para') { paraTabs = s.v.tabs === 2 ? 2 : 1; localStorage.setItem(PARA_KEY, String(paraTabs)); paraSel.value = String(paraTabs); plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); }
     syncSt.set[name] = { u: s.u, h: JSON.stringify(settingVal(name)) };
   }
   if (dChanged) localStorage.setItem(KEY, JSON.stringify(doses));
@@ -1222,7 +1236,7 @@ function paintSync(){
 }
 async function startSync(space, joining){
   syncSt = { space, meta:{}, set:{}, last:0 }; saveSync();
-  if (joining) for (const name of ['sleep', 'phone']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
+  if (joining) for (const name of ['sleep', 'phone', 'para']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
   // stamp existing records old (u = 1) so anything the other device has wins, but nothing local is lost
   for (const [k, list] of [['d', doses], ['p', plans]]) for (const r of list) syncSt.meta[r.id] = { k, u: 1, h: JSON.stringify(recData(k, r)) };
   if (!joining) trackChanges();
