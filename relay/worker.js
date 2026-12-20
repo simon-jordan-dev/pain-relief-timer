@@ -3,6 +3,8 @@
 // each device's upcoming reminders itself (in KV) and a once-a-minute cron sends the ones that are due to ntfy.sh.
 // POST { topic, items:[{ seq, at (unix s), title, message, priority, tags }] } replaces that topic's whole schedule.
 // An item with now:true is sent straight away (test button).
+// POST /sync { space, recs:[{ id, k:'d'|'p', u, del?, data? }], set:{ name:{ u, v } } } merges a device's history into the
+// shared copy for that sync code (newest change wins per record) and returns the merged copy.
 const ALLOWED = ['https://simon-jordan-dev.github.io', 'http://localhost:8765'];
 const TOPIC = /^ptimer-[a-z0-9]{16,40}$/, SEQ = /^[a-z0-9-]{1,40}$/;
 
@@ -10,6 +12,42 @@ const clean = it => ({ seq: String(it.seq), title: String(it.title || '').slice(
   priority: Math.min(5, Math.max(1, +it.priority || 3)), tags: (Array.isArray(it.tags) ? it.tags : []).slice(0, 3).map(String) });
 const send = (topic, it) => fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ topic, sequence_id: it.seq, title: it.title, message: it.message, priority: it.priority, tags: it.tags }) });
+const SPACE = /^[A-Z0-9]{16}$/, RID = /^[A-Za-z0-9._-]{1,64}$/, SETTINGS = ['sleep', 'phone'];
+function cleanData(k, d) {
+  if (!d || !['para', 'ibu'].includes(d.drug) || !Number.isFinite(+d.t) || !Number.isFinite(+d.mg)) return null;
+  const out = { id: String(d.id), drug: d.drug, t: +d.t, mg: +d.mg };
+  if (k === 'd' && typeof d.food === 'boolean') out.food = d.food;
+  return out;
+}
+function cleanSetting(name, v) {
+  if (name === 'sleep') return /^\d\d:\d\d$/.test(v?.from) && /^\d\d:\d\d$/.test(v?.to) ? { from: v.from, to: v.to } : null;
+  if (name === 'phone') return v && typeof v.on === 'boolean' && (v.topic === '' || TOPIC.test(v.topic || '')) ? { on: v.on, topic: v.topic } : null;
+  return null;
+}
+async function sync(env, body) {
+  const space = String(body?.space || '');
+  if (!SPACE.test(space) || !Array.isArray(body.recs) || body.recs.length > 3000) return [400, { error: 'bad request' }];
+  const key = 'sync:' + space, cur = JSON.parse(await env.SCHED.get(key) || '{"recs":{},"set":{}}');
+  let changed = false;
+  for (const r of body.recs) {
+    const id = String(r?.id || ''), u = +r?.u;
+    if (!RID.test(id) || !['d', 'p'].includes(r.k) || !Number.isFinite(u)) continue;
+    const old = cur.recs[id];
+    if (old && old.u >= u) continue;
+    if (r.del) cur.recs[id] = { k: r.k, u, del: true };
+    else { const data = cleanData(r.k, r.data); if (!data || data.id !== id) continue; cur.recs[id] = { k: r.k, u, data }; }
+    changed = true;
+  }
+  for (const name of SETTINGS) {
+    const s = body.set?.[name], v = s && cleanSetting(name, s.v);
+    if (v && Number.isFinite(+s.u) && (!cur.set[name] || +s.u > cur.set[name].u)) { cur.set[name] = { u: +s.u, v }; changed = true; }
+  }
+  const now = Date.now();   // forget deletions after 30 days and doses after 90
+  for (const [id, r] of Object.entries(cur.recs))
+    if ((r.del && r.u < now - 30 * 864e5) || (!r.del && r.data.t < now - 90 * 864e5)) { delete cur.recs[id]; changed = true; }
+  if (changed) await env.SCHED.put(key, JSON.stringify(cur));
+  return [200, cur];
+}
 const load = async env => JSON.parse(await env.SCHED.get('sched') || '{}');
 
 export default {
@@ -21,6 +59,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST' || !ok) return reply(403, { error: 'forbidden' });
     let body; try { body = await req.json(); } catch { return reply(400, { error: 'bad json' }); }
+    if (new URL(req.url).pathname === '/sync') return reply(...await sync(env, body));
     const { topic, items } = body || {};
     if (!TOPIC.test(topic || '') || !Array.isArray(items) || items.length > 12 || items.some(it => !SEQ.test(String(it?.seq || ''))))
       return reply(400, { error: 'bad request' });

@@ -1,5 +1,5 @@
 // Service worker: keeps the app working offline once installed, and handles notification buttons.
-const CACHE = 'pain-timer-v2';
+const CACHE = 'pain-timer-v3';
 const ASSETS = ['./pain-relief-timer.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const APP_URL = new URL('./pain-relief-timer.html', self.registration.scope).href;
 

@@ -270,12 +270,24 @@
         <div class="small muted" style="margin-top:6px">You get a heads-up 10 minutes before each recommended dose time and another when it's due, while this page is open (even if minimised).</div>
       </div>
       <div class="field">
+        <label>Sync between devices</label>
+        <div id="syncOff">
+          <div class="row"><button id="syncStart">Start syncing</button><span class="small muted">or enter the code from your other device:</span></div>
+          <div class="row" style="margin-top:8px"><input id="syncCode" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" class="num" style="flex:1;min-width:190px;letter-spacing:.05em"><button id="syncJoin">Join</button></div>
+        </div>
+        <div id="syncOn" hidden>
+          <div class="row"><span class="small">Sync code</span><code id="syncShow" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all;letter-spacing:.05em"></code><button id="syncCopy">Copy</button><button id="syncStop">Stop syncing</button></div>
+          <div class="small muted" style="margin-top:6px">Enter this code on your other device to share history, plans, sleep hours and phone reminders. Anyone with the code can see and change your doses, so keep it private.</div>
+        </div>
+        <div class="small muted" id="syncState" style="margin-top:6px"></div>
+      </div>
+      <div class="field">
         <label>Phone reminders (ntfy)</label>
         <label class="small" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="phoneOn"> Send reminders from this device to the ntfy app, so they arrive even when the phone is locked</label>
         <div id="phoneBox" hidden style="margin-top:8px">
           <div class="small">In the ntfy app tap <b>+</b>, keep the server as ntfy.sh, and subscribe to this topic:</div>
           <div class="row" style="margin-top:6px"><code id="phoneTopic" class="num" style="padding:6px 10px;border-radius:8px;background:var(--soft);user-select:all"></code><button id="phoneCopy">Copy</button><button id="phoneTest">Send test</button></div>
-          <div class="small muted" style="margin-top:6px">Turn this on in one place only (your phone), so reminders follow the doses you log there. The topic name is the only key, so keep it private. ntfy.sh sees the drug name and time of each reminder.</div>
+          <div class="small muted" style="margin-top:6px">With sync on, this setting is shared between your devices and whichever one you log a dose on updates the reminders. Without sync, turn it on in one place only. The topic name is the only key, so keep it private. ntfy.sh sees the drug name and time of each reminder.</div>
         </div>
         <div class="small muted" id="phoneState" style="margin-top:6px"></div>
       </div>
@@ -327,13 +339,13 @@ function load(){
       id: d.id || (d.t + '-' + i), drug: d.drug, t: d.t, mg: d.mg ?? (d.drug === 'para' ? 1000 : 400), ...(d.food !== undefined ? { food: d.food } : {}) }));
   } catch { return []; }
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(doses)); }
+function save(){ localStorage.setItem(KEY, JSON.stringify(doses)); trackChanges(); }
 
 // Planned future doses the user has placed ahead of time
 const PLAN_KEY = 'painTimer.plans.v1';
 let plans = (() => { try { return JSON.parse(localStorage.getItem(PLAN_KEY)) || []; } catch { return []; } })()
   .filter(d => DRUGS[d.drug] && typeof d.t === 'number').map(d => ({ ...d, mg: mgOf(d.drug), user:true, planned:true }));
-function savePlans(){ localStorage.setItem(PLAN_KEY, JSON.stringify(plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})))); }
+function savePlans(){ localStorage.setItem(PLAN_KEY, JSON.stringify(plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})))); trackChanges(); }
 function prunePlans(){   // drop plans more than 2 h in the past (missed)
   const n = plans.length; plans = plans.filter(p => p.t > Date.now() - 2*H); if (plans.length !== n) savePlans();
 }
@@ -1038,7 +1050,7 @@ const sf = document.getElementById('sleepFrom'), st = document.getElementById('s
 sf.value = sleep.from; st.value = sleep.to;
 sf.onchange = st.onchange = () => {
   if (!sf.value || !st.value) return;
-  sleep = { from: sf.value, to: st.value }; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep));
+  sleep = { from: sf.value, to: st.value }; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); trackChanges();
   notified = {}; warned = {}; render();
 };
 document.getElementById('exportBtn').onclick = () => {
@@ -1053,7 +1065,7 @@ document.getElementById('importFile').onchange = async e => {
     if (!Array.isArray(data.doses)) throw 0;
     localStorage.setItem(KEY, JSON.stringify(data.doses)); doses = load();
     if (Array.isArray(data.plans)) { plans = data.plans.filter(d => DRUGS[d.drug]).map(d => ({ ...d, mg: mgOf(d.drug), user:true, planned:true })); savePlans(); }
-    if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
+    if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; trackChanges(); }
     render(); toast(`Restored ${plural(doses.length, 'dose')}`);
   } catch { alert("That file doesn't look like a backup from this app."); }
   e.target.value = '';
@@ -1096,6 +1108,7 @@ async function relay(items){
 let phoneTimer = null, phoneBusy = false;
 function syncPhone(force){
   if (!phone.on || !phone.topic || RELAY_URL.startsWith('__')) return;
+  if (syncSt?.space && !syncedOnce) return;   // don't send reminders from stale history; wait for the first sync
   const items = phoneItems(), sig = JSON.stringify(items);
   if (!force && sig === localStorage.getItem(NTFY_SENT)) return;
   clearTimeout(phoneTimer);
@@ -1118,7 +1131,7 @@ document.getElementById('phoneOn').onchange = async e => {
     try { await relay([]); } catch {}   // empty schedule = cancel everything
     phone.on = false; localStorage.removeItem(NTFY_SENT); setPhoneState('Phone reminders off.');
   }
-  localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); paintPhone(); syncPhone(true);
+  localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); paintPhone(); trackChanges(); syncPhone(true);
 };
 document.getElementById('phoneCopy').onclick = async () => { try { await navigator.clipboard.writeText(phone.topic); toast('Topic copied'); } catch { toast('Select the topic and copy it'); } };
 document.getElementById('phoneTest').onclick = async () => {
@@ -1126,6 +1139,133 @@ document.getElementById('phoneTest').onclick = async () => {
   catch { toast("Couldn't reach the reminder relay."); }
 };
 paintPhone();
+
+// ---------- sync between devices ----------
+// Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
+// version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
+const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync';
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
+var syncSt = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || null; } catch { return null; } })() || { space:'', meta:{}, set:{}, last:0 };
+let syncedOnce = false, syncBusy = false, syncAgain = false, syncTimer = null;
+const recData = (k, r) => k === 'd'
+  ? { id:r.id, drug:r.drug, t:r.t, mg:r.mg, ...(typeof r.food === 'boolean' ? { food:r.food } : {}) }
+  : { id:r.id, drug:r.drug, t:r.t, mg:r.mg };
+const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : { on:phone.on, topic:phone.topic };
+const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(syncSt));
+const fmtCode = c => c.replace(/(.{4})(?=.)/g, '$1-');
+// Compare what's stored now with what was last recorded, and stamp anything new, changed or deleted
+function trackChanges(){
+  if (!syncSt?.space) return;
+  const now = Date.now(), seen = new Set(); let changed = false;
+  for (const [k, list] of [['d', doses], ['p', plans]]) for (const r of list) {
+    const h = JSON.stringify(recData(k, r)), m = syncSt.meta[r.id]; seen.add(r.id);
+    if (!m || m.h !== h || m.del) { syncSt.meta[r.id] = { k, u: now, h }; changed = true; }
+  }
+  for (const [id, m] of Object.entries(syncSt.meta)) if (!seen.has(id) && !m.del) { syncSt.meta[id] = { k: m.k, u: now, del: true }; changed = true; }
+  for (const name of ['sleep', 'phone']) {
+    const h = JSON.stringify(settingVal(name));
+    if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: now, h }; changed = true; }
+  }
+  if (changed) { saveSync(); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
+}
+// Bring in whatever the relay has that's newer than ours
+function applyRemote(state){
+  let dChanged = false, pChanged = false;
+  for (const [id, r] of Object.entries(state.recs || {})) {
+    const m = syncSt.meta[id];
+    if (m && m.u >= r.u) continue;
+    if (r.k === 'd') dChanged = true; else pChanged = true;
+    if (r.del) {
+      if (r.k === 'd') doses = doses.filter(d => d.id !== id); else plans = plans.filter(p => p.id !== id);
+      syncSt.meta[id] = { k: r.k, u: r.u, del: true };
+    } else {
+      const obj = r.k === 'd' ? { ...r.data } : { ...r.data, mg: mgOf(r.data.drug), user:true, planned:true };
+      const list = r.k === 'd' ? doses : plans, i = list.findIndex(x => x.id === id);
+      if (i >= 0) list[i] = obj; else list.push(obj);
+      syncSt.meta[id] = { k: r.k, u: r.u, h: JSON.stringify(recData(r.k, obj)) };
+    }
+  }
+  for (const [name, s] of Object.entries(state.set || {})) {
+    if ((syncSt.set[name]?.u ?? 0) >= s.u) continue;
+    if (name === 'sleep') { sleep = s.v; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
+    if (name === 'phone') { phone = s.v; localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); localStorage.removeItem(NTFY_SENT); paintPhone(); }
+    syncSt.set[name] = { u: s.u, h: JSON.stringify(settingVal(name)) };
+  }
+  if (dChanged) localStorage.setItem(KEY, JSON.stringify(doses));
+  if (pChanged) localStorage.setItem(PLAN_KEY, JSON.stringify(plans.map(({id, drug, t, mg}) => ({id, drug, t, mg}))));
+  saveSync();
+  return dChanged || pChanged;
+}
+const setSyncState = t => document.getElementById('syncState').textContent = t;
+async function syncNow(){
+  if (!syncSt.space) return;
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true;
+  try {
+    trackChanges();
+    const byId = new Map(doses.concat(plans).map(r => [r.id, r]));
+    const recs = Object.entries(syncSt.meta).flatMap(([id, m]) =>
+      m.del ? [{ id, k: m.k, u: m.u, del: true }] : byId.has(id) ? [{ id, k: m.k, u: m.u, data: recData(m.k, byId.get(id)) }] : []);
+    const set = Object.fromEntries(Object.entries(syncSt.set).map(([name, s]) => [name, { u: s.u, v: settingVal(name) }]));
+    const r = await fetch(SYNC_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ space: syncSt.space, recs, set }) });
+    if (!r.ok) throw new Error('sync ' + r.status);
+    const changed = applyRemote(await r.json());
+    syncSt.last = Date.now(); saveSync(); syncedOnce = true;
+    setSyncState(`Synced ${fmtTime(syncSt.last)}.`);
+    if (changed) { notified = {}; warned = {}; }
+    render();
+  } catch { setSyncState(`Couldn't reach the sync service${syncSt.last ? `; last synced ${fmtDay(syncSt.last)}` : ''}. Retrying.`); }
+  finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncNow(); } }
+}
+// Two copies of the same dose (logged on both devices before pairing): keep the first
+function dedupe(){
+  let n = 0;
+  for (const id of ['para', 'ibu']) {
+    let prev = null;
+    for (const d of dosesOf(id)) { if (prev && d.t - prev.t < 10*MIN) { doses = doses.filter(x => x !== d); n++; } else prev = d; }
+  }
+  if (n) save();
+  return n;
+}
+function paintSync(){
+  const on = !!syncSt.space;
+  document.getElementById('syncOff').hidden = on; document.getElementById('syncOn').hidden = !on;
+  document.getElementById('syncShow').textContent = on ? fmtCode(syncSt.space) : '';
+  if (!on) setSyncState('');
+}
+async function startSync(space, joining){
+  syncSt = { space, meta:{}, set:{}, last:0 }; saveSync();
+  if (joining) for (const name of ['sleep', 'phone']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
+  // stamp existing records old (u = 1) so anything the other device has wins, but nothing local is lost
+  for (const [k, list] of [['d', doses], ['p', plans]]) for (const r of list) syncSt.meta[r.id] = { k, u: 1, h: JSON.stringify(recData(k, r)) };
+  if (!joining) trackChanges();
+  saveSync(); paintSync(); setSyncState('Syncing…');
+  await syncNow();
+  if (joining && syncedOnce) {
+    const n = dedupe(); if (n) await syncNow();
+    toast(`Synced with your other device${n ? `; removed ${plural(n, 'duplicate dose')}` : ''}`);
+  }
+}
+document.getElementById('syncStart').onclick = () => {
+  const code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  startSync(code, false);
+};
+document.getElementById('syncJoin').onclick = () => {
+  const code = document.getElementById('syncCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 16) { toast('The code has 16 letters and numbers. Check it and try again.'); return; }
+  document.getElementById('syncCode').value = '';
+  startSync(code, true);
+};
+document.getElementById('syncCopy').onclick = async () => { try { await navigator.clipboard.writeText(fmtCode(syncSt.space)); toast('Sync code copied'); } catch { toast('Select the code and copy it'); } };
+document.getElementById('syncStop').onclick = () => {
+  if (!confirm('Stop syncing on this device? Your history stays here; it just stops updating from your other device.')) return;
+  syncSt = { space:'', meta:{}, set:{}, last:0 }; saveSync(); syncedOnce = false; paintSync();
+};
+paintSync();
+if (syncSt.space) syncNow();
+setInterval(() => { if (!document.hidden) syncNow(); }, 30e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+window.addEventListener('online', () => syncNow());
 
 // ---------- bring over data from an older copy (import.json next to the app, used once) ----------
 fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
@@ -1135,7 +1275,7 @@ fetch('import.json', { cache:'no-store' }).then(r => r.ok ? r.json() : null).the
     if (!DRUGS[d.drug] || doses.some(x => x.drug === d.drug && Math.abs(x.t - d.t) < 30*MIN)) continue;   // already have it
     doses.push({ id: d.id, drug: d.drug, t: d.t, mg: d.mg }); added++;
   }
-  if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
+  if (data.sleep?.from) { sleep = data.sleep; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; trackChanges(); }
   save(); localStorage.setItem('painTimer.imported', data.id); render();
   toast(`Brought over your old history${added ? ` (${plural(added, 'new dose')})` : ''} and sleep hours`);
 }).catch(() => {});
