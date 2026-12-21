@@ -21,7 +21,7 @@
   :root {
     --bg:#f6f6f5; --card:#ffffff; --ink:#191919; --muted:#666666; --line:rgba(11,11,11,.10); --soft:#f1f1f0;
     --grid:#e7e7e7; --axis:#c2c2c2; --night:rgba(25,25,25,.035);
-    --para:#257de0; --ibu:#f47230; --amox:#00b894; --drops:#6a4ce2;
+    --para:#257de0; --ibu:#f47230; --aul:#d6336c; --amox:#00b894; --drops:#6a4ce2;
     --good:#0aac23; --good-text:#006c10; --warn:#fbb315; --crit:#dc3c3d;
     --btn:#191919; --btn-ink:#ffffff;
     --shadow:0 1px 2px rgba(0,0,0,.04);
@@ -30,7 +30,7 @@
   :root[data-theme=dark] {
     --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
     --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
-    --para:#338ced; --ibu:#e76624; --amox:#00a888; --drops:#9887ef;
+    --para:#338ced; --ibu:#e76624; --aul:#e8578a; --amox:#00a888; --drops:#9887ef;
     --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
     --btn:#efefef; --btn-ink:#191919; --shadow:none;
     color-scheme: dark;
@@ -39,7 +39,7 @@
     :root:where(:not([data-theme=light])) {
       --bg:#0b0b0b; --card:#191919; --ink:#efefef; --muted:#9c9c9c; --line:rgba(255,255,255,.10); --soft:#242424;
       --grid:#303030; --axis:#474747; --night:rgba(255,255,255,.03);
-      --para:#338ced; --ibu:#e76624; --amox:#00a888; --drops:#9887ef;
+      --para:#338ced; --ibu:#e76624; --aul:#e8578a; --amox:#00a888; --drops:#9887ef;
       --good:#0aac23; --good-text:#53c556; --warn:#fbb315; --crit:#dc3c3d;
       --btn:#efefef; --btn-ink:#191919; --shadow:none;
       color-scheme: dark;
@@ -66,7 +66,8 @@
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media (max-width:580px){ .grid { grid-template-columns:1fr; } }
   .drug { display:flex; flex-direction:column; }
-  .drug.para { --c:var(--para); } .drug.ibu { --c:var(--ibu); }
+  .drug.para { --c:var(--para); } .drug.ns { --c:var(--ns); }
+  :root { --ns:var(--aul); }
   .drug .top { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:24px; }
   .drug h2 { margin:0; font-size:.95rem; font-weight:600; display:flex; align-items:center; gap:8px; }
   .drug h2 .mg { font-weight:400; font-size:.82rem; }
@@ -103,7 +104,7 @@
   .count-check { margin-top:10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--warn) 14%, var(--card)); font-size:.85rem; }
   #combo { display:flex; align-items:center; gap:12px; padding:12px 14px 12px 18px; border-radius:14px; background:var(--card); border:1px solid var(--line); }
   #combo .txt { flex:1; font-size:.9rem; line-height:1.35; }
-  #combo .take { background:linear-gradient(90deg, color-mix(in srgb, var(--para) 80%, #000), color-mix(in srgb, var(--ibu) 80%, #000)); }
+  #combo .take { background:linear-gradient(90deg, color-mix(in srgb, var(--para) 80%, #000), color-mix(in srgb, var(--ns) 80%, #000)); }
   .pair { display:inline-flex; margin-right:8px; vertical-align:-1px; } .pair i { width:8px; height:8px; border-radius:2px; } .pair i + i { margin-left:2px; }
   .pain-row.nudge { background:color-mix(in srgb, var(--btn) 5%, var(--card)); margin-left:-20px; margin-right:-20px; padding:14px 20px 0; }
   .relief-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; }
@@ -132,6 +133,7 @@
   .med-main { flex:1; min-width:0; }
   .med-name { display:flex; align-items:center; gap:8px; font-weight:600; font-size:.95rem; }
   .med .take { padding:9px 16px; font-size:.88rem; }
+  .med-times { margin-top:4px; color:var(--ink); letter-spacing:.01em; }
   .app-foot { display:flex; justify-content:center; align-items:center; gap:14px; flex-wrap:wrap; }
   .dev-row { display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); }
   .dev-row:last-child { border-bottom:0; }
@@ -259,7 +261,7 @@
 
   <div class="grid">
     <div class="card drug para" id="card-para"></div>
-    <div class="card drug ibu" id="card-ibu"></div>
+    <div class="card drug ns" id="card-ns"></div>
   </div>
 
   <div class="card" id="meds"></div>
@@ -272,7 +274,7 @@
     <div id="chartWrap"><div id="chartScroll"><svg id="chart" role="img" aria-label="Estimated relief curves"></svg></div><svg id="chartY" aria-hidden="true"></svg><div id="tip"></div><div id="chartPop" hidden></div></div>
     <div class="legend">
       <span><i style="background:var(--para)"></i>Paracetamol</span>
-      <span><i style="background:var(--ibu)"></i>Ibuprofen</span>
+      <span><i style="background:var(--ns)"></i><span class="ns-name">Aulin</span></span>
       <span><i style="background:var(--muted);height:2px"></i>Combined</span>
       <span><i class="dash"></i>Future</span>
       <span><i class="ring-key"></i>Your plan</span>
@@ -283,7 +285,7 @@
       <div class="row" style="justify-content:space-between">
         <h3>Plan ahead</h3>
         <div class="row"><button class="add-plan" data-drug="para"><span class="key" style="background:var(--para)"></span>Add paracetamol</button>
-          <button class="add-plan" data-drug="ibu"><span class="key" style="background:var(--ibu)"></span>Add ibuprofen</button></div>
+          <button class="add-plan" id="addPlanNs" data-drug="aul"><span class="key" style="background:var(--ns)"></span>Add <span class="ns-name lc">aulin</span></button></div>
       </div>
       <div class="small muted" style="margin-top:4px">Adds the dose at the next time that's allowed and you're awake. Change the time below; the chart updates as you go.</div>
       <div id="planList"></div>
@@ -294,7 +296,7 @@
     <div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Last 24 hours</h3><span class="small muted totals" id="totals"></span></div>
     <table><tbody id="log"></tbody></table>
     <div class="row" style="margin-top:12px">
-      <select id="pastDrug"><option value="para">Paracetamol</option><option value="ibu">Ibuprofen</option><option value="amox">Amoksiklav</option><option value="drops">Ear drops</option></select>
+      <select id="pastDrug"><option value="para">Paracetamol</option><option value="aul">Aulin</option><option value="ibu">Ibuprofen</option><option value="amox">Amoksiklav</option><option value="drops">Ear drops</option></select>
       <span id="pastDt"></span>
       <button id="pastAdd">Add</button>
     </div>
@@ -307,6 +309,9 @@
         <div class="row"><input type="time" id="sleepFrom"> <span class="muted small">to</span> <input type="time" id="sleepTo"></div></div>
       <div class="field"><label>Paracetamol per dose</label>
         <select id="paraTabs"><option value="1">1 tablet (500 mg), every 4 h</option><option value="2">2 tablets (1000 mg), every 6 h</option></select></div>
+      <div class="field"><label>Anti-inflammatory</label>
+        <select id="nsaidSel"><option value="aul">Aulin 100 mg (nimesulide), 2× a day</option><option value="ibu">Ibuprofen 400 mg</option></select>
+        <div class="small muted" style="margin-top:4px">Use one or the other, not both.</div></div>
       <div class="field"><label>Amoksiklav course</label>
         <div class="row small"><input type="number" id="abxTotal" min="1" max="200" class="num" style="width:70px"> tablets in total ·
           <input type="number" id="abxLeft" min="0" max="200" class="num" style="width:70px"> left right now</div></div>
@@ -359,17 +364,25 @@ const DRUGS = {
   ibu:  { name:'Ibuprofen', tabMg:400, ka:1.0, ke:0.22,
           get maxDoses(){ return regimen.maxDoses; }, get maxMg(){ return regimen.maxMg; },
           minGap: () => 0, recGap: () => regimen.recH },
+  // Aulin (nimesulide) 100 mg granules: 1 sachet twice a day after a meal, at most 200 mg a day
+  aul:  { name:'Aulin', tabMg:100, maxMg:200, maxDoses:2, ka:1.5, ke:0.17, unit:'sachet',
+          minGap: () => 0, recGap: () => 12 },
 };
+// The anti-inflammatory in use: Aulin or ibuprofen (they're both NSAIDs, so never both)
+const NSAID_KEY = 'painTimer.nsaid.v1', NSAIDS = ['ibu', 'aul'];
+let NS = localStorage.getItem(NSAID_KEY) === 'ibu' ? 'ibu' : 'aul';
+const ACTIVE = () => ['para', NS];
+const isNsaid = id => NSAIDS.includes(id);
 // Other medicines: logged and reminded at a fixed interval, kept off the relief chart
 const MEDS = {
   amox:  { name:'Amoksiklav', inText:'Amoksiklav', perDay:3, what:'1 tablet, with a meal' },
-  drops: { name:'Ear drops',  inText:'ear drops',  perDay:2, what:'Time for your ear drops', plural:true },
+  drops: { name:'Ear drops',  inText:'ear drops',  perDay:4, minGapH:3, what:'3 drops in the left ear', plural:true },
 };
 const isMed = id => !!MEDS[id];
 const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
 const nameOf = id => id === 'pain' ? 'Pain' : (DRUGS[id] || MEDS[id])?.name ?? id;
 const nameIn = id => id === 'pain' ? 'pain score' : MEDS[id]?.inText ?? nameOf(id).toLowerCase();
-const doseText = id => isMed(id) ? MEDS[id].what : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
+const doseText = id => isMed(id) ? MEDS[id].what : id === 'aul' ? `${tabsText(id)} in water, after a meal` : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
 // Doses spread over the waking day: ideally every 24/perDay h, but the day's last dose comes no later
 // than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
 // if a dose no longer fits before bedtime, the next one is the following morning.
@@ -392,15 +405,26 @@ function medDue(id, list = doses){
   const every = 24 / m.perDay * H, wake = wakeBefore(last.t), latest = latestOn(wake);
   const left = m.perDay - mine.filter(d => d.t >= wake).length;
   if (left > 0) {
-    const t = last.t + Math.max(MED_MIN_GAP*H, Math.min(every, (latest - last.t) / left));
+    const t = last.t + Math.max((m.minGapH ?? MED_MIN_GAP)*H, Math.min(every, (latest - last.t) / left));
     if (t <= latest) return Math.round(t / (5*MIN)) * 5*MIN;
   }
-  return shiftAwake(Math.max(last.t + every, last.t + MED_MIN_GAP*H));
+  return shiftAwake(Math.max(last.t + every, last.t + (m.minGapH ?? MED_MIN_GAP)*H));
+}
+// The rest of today's times for a medicine, if you take each one when it's due (a late start squeezes them in)
+function medPlanToday(id){
+  const now = Date.now(), list = doses.slice(), out = [];
+  let t = medDue(id, list); if (t == null) return out;
+  const wake = wakeBefore(Math.max(t, now)), latest = latestOn(wake);
+  for (let i = 0; i < 8; i++) {
+    t = Math.max(t, now);
+    if (t > latest + MIN || wakeBefore(t) !== wake) break;
+    out.push(t); list.push({ id:'sim' + i, drug:id, t, mg:0 });
+    t = medDue(id, list);
+  }
+  return out;
 }
 const mgOf = id => id === 'para' ? 500 * paraTabs : (DRUGS[id]?.tabMg ?? 0);
 const color = id => getComputedStyle(document.documentElement).getPropertyValue('--' + id).trim();
-// Relative strength per dose (1 = one full standard dose), with diminishing returns
-const strength = (drug, mg) => drug === 'para' ? (mg >= 1000 ? 0.7 : 0.6 * mg / 500) : (mg >= 800 ? 1.15 : mg / 400);
 
 // ---------- storage ----------
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -470,7 +494,9 @@ function asleepAt(t){
   return null;
 }
 const shiftAwake = t => { const w = asleepAt(t); return w ? w[1] : t; };
-const recommended = (id, from, list, mg) => shiftAwake(nextTime(id, 'recGap', from, list, mg));
+// For Aulin/ibuprofen, the suggested time also waits 8 h after the other one (they shouldn't overlap)
+const otherNsaidUntil = (id, list = doses) => { if (!isNsaid(id)) return 0; const o = dosesOf(NSAIDS.find(x => x !== id), list).at(-1); return o ? o.t + 8*H : 0; };
+const recommended = (id, from, list, mg) => shiftAwake(nextTime(id, 'recGap', Math.max(from, otherNsaidUntil(id, list)), list, mg));
 function status(id, now = Date.now()){
   const d = DRUGS[id], mine = dosesOf(id).filter(x => x.t <= now), last = mine.at(-1);
   const w = windowAt(mine, now);
@@ -611,7 +637,7 @@ function openClock(t0, { from = -2, to = 2, mode = 'future' } = {}, done){
   document.addEventListener('keydown', key, true);
   draw(); box.focus();
 }
-const tabsText = (id, mg = mgOf(id)) => { const n = Math.round(mg / DRUGS[id].tabMg); return `${n} tablet${n === 1 ? '' : 's'} (${mg} mg)`; };
+const tabsText = (id, mg = mgOf(id)) => { const n = Math.round(mg / DRUGS[id].tabMg), u = DRUGS[id].unit || 'tablet'; return `${n} ${u}${n === 1 ? '' : 's'} (${mg} mg)`; };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // ---------- actions ----------
@@ -638,8 +664,8 @@ function take(id, quiet = false){
     delete foodNag[dose.id]; render();
   };
   if (quiet) return { dose, undo };
-  if (id === 'ibu') {
-    toast(`Logged ibuprofen at ${fmtTime(dose.t)}${warnText(dose)}. Had something to eat?`, undo, [
+  if (isNsaid(id)) {
+    toast(`Logged ${nameIn(id)} at ${fmtTime(dose.t)}${warnText(dose)}. Had something to eat?`, undo, [
       { label:'Yes', fn: () => setFood(dose, true) },
       { label:'Not yet', fn: () => setFood(dose, false) },
     ]);
@@ -648,6 +674,11 @@ function take(id, quiet = false){
 // Before logging a painkiller that would go over the daily limit, say so and ask
 function tooEarly(id, now = Date.now()){
   if (!DRUGS[id]) return null;   // Amoksiklav and ear drops have no daily limit to check
+  if (isNsaid(id)) {             // Aulin and ibuprofen are both NSAIDs: not within 8 h of each other
+    const other = NSAIDS.find(x => x !== id), lastOther = dosesOf(other).filter(d => d.t <= now).at(-1);
+    if (lastOther && now - lastOther.t < 8*H)
+      return `You took ${nameIn(other)} at ${fmtTime(lastOther.t)}. ${DRUGS[id].name} and ${nameIn(other)} are both anti-inflammatories (NSAIDs): together they don't add relief but raise the risk of stomach bleeding. Paracetamol is fine alongside either.`;
+  }
   const s = status(id, now);
   if (s.state !== 'wait') return null;
   const d = DRUGS[id], name = d.name.toLowerCase();
@@ -661,7 +692,7 @@ function checkFirst(ids, go){
   if (!msgs.length) return go();
   const back = document.createElement('div'); back.className = 'ask-back';
   back.innerHTML = `<div class="ask" role="alertdialog" aria-label="Daily limit reached">
-    <h3>Daily limit reached</h3>${msgs.map(m => `<p>${m}</p>`).join('')}
+    <h3>${msgs.some(m => m.includes('NSAIDs')) ? 'Check before you take it' : 'Daily limit reached'}</h3>${msgs.map(m => `<p>${m}</p>`).join('')}
     <p class="small muted">If you've already taken it, log it anyway so the next times stay right.</p>
     <div class="btns"><button data-a="log">I took it, log it</button><button class="primary" data-a="wait">OK, I'll wait</button></div></div>`;
   document.body.appendChild(back);
@@ -677,7 +708,7 @@ function checkFirst(ids, go){
 }
 // Both painkillers at once (you usually take them together)
 function takeBoth(){
-  const a = take('para', true), b = take('ibu', true);
+  const a = take('para', true), b = take(NS, true);
   const undo = () => { a.undo(); b.undo(); };
   toast(`Logged both at ${fmtTime(b.dose.t)}${warnText(a.dose)}${warnText(b.dose)}. Had something to eat?`, undo, [
     { label:'Yes', fn: () => setFood(b.dose, true) },
@@ -686,8 +717,8 @@ function takeBoth(){
 }
 // Both can be taken now, and the later of the two is due within 30 minutes
 function bothReady(now = Date.now()){
-  if (status('para', now).state === 'wait' || status('ibu', now).state === 'wait') return false;
-  return Math.max(dueTime('para'), dueTime('ibu')) <= now + 30*MIN;
+  if (status('para', now).state === 'wait' || status(NS, now).state === 'wait') return false;
+  return Math.max(dueTime('para'), dueTime(NS)) <= now + 30*MIN;
 }
 // Food with ibuprofen: "Not yet" sets a nudge 15 minutes later
 const foodNag = {};
@@ -753,13 +784,28 @@ function curve(id, h){
   const { ka, ke } = DRUGS[id], tmax = Math.log(ka/ke)/(ka-ke);
   return (Math.exp(-ke*h) - Math.exp(-ka*h)) / (Math.exp(-ke*tmax) - Math.exp(-ka*tmax));
 }
-const effectAt = (id, t, list) => list.reduce((s, d) => d.drug === id ? s + strength(id, d.mg) * curve(id, (t - d.t)/H) : s, 0);
+// Blood level from every dose of a drug (1 = one standard dose at its peak), then turned into relief.
+// Relief needs the level above a threshold (40% of a single dose's peak), so it fades out within hours
+// instead of lingering: about 4–5 h for paracetamol 500 mg, 6–7 h for ibuprofen 400 mg or Aulin 100 mg.
+// Above one dose's peak it adds less and less (two at once isn't twice the relief).
+const STD_MG = { para:500, ibu:400, aul:100 }, SCALE = { para:0.6, ibu:1, aul:1 }, THRESH = 0.4;
+const levelAt = (id, t, list) => list.reduce((s, d) => d.drug === id ? s + d.mg / STD_MG[id] * curve(id, (t - d.t)/H) : s, 0);
+function reliefOf(c){
+  if (c <= THRESH) return 0;
+  const x = (c - THRESH) / (1 - THRESH);
+  return x <= 1 ? x : 1 + 0.25 * (1 - Math.exp(-2 * (x - 1)));
+}
+const effectAt = (id, t, list) => SCALE[id] * reliefOf(levelAt(id, t, list));
+const nsaidAt = (t, list) => effectAt('ibu', t, list) + effectAt('aul', t, list);
+// Name for the anti-inflammatory relief right now: whichever is actually working
+function nsLabel(t){ const ib = effectAt('ibu', t, doses), au = effectAt('aul', t, doses);
+  return ib > 0.005 && au > 0.005 ? 'Aulin + ibuprofen' : ib > 0.005 ? 'Ibuprofen' : au > 0.005 ? 'Aulin' : DRUGS[NS].name; }
 // Future doses if each is taken at its recommended time
 function projected(end){
   const now = Date.now(), mine = plans.filter(p => p.t > now);
   const sim = doses.concat(mine), out = mine.slice();
   for (let i = 0; i < 30; i++) {
-    const c = ['para','ibu'].map(id => ({ id, t: recommended(id, now, sim) })).sort((a,b) => a.t - b.t)[0];
+    const c = ACTIVE().map(id => ({ id, t: recommended(id, now, sim) })).sort((a,b) => a.t - b.t)[0];
     if (c.t > end) break;
     const d = { drug:c.id, t:c.t, mg:mgOf(c.id), planned:true }; sim.push(d); out.push(d);
   }
@@ -771,15 +817,15 @@ const C = { W:720, Ht:270, L:34, R:10, T:28, B:30, PXH:34 };
 let chartScrolled = false;
 let chartState = null;
 const svgEsc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function valuesAt(t, now, all){ const list = t <= now ? doses : all; return { p: effectAt('para', t, list), i: effectAt('ibu', t, list) }; }
+function valuesAt(t, now, all){ const list = t <= now ? doses : all; return { p: effectAt('para', t, list), i: nsaidAt(t, list), ib: effectAt('ibu', t, list), au: effectAt('aul', t, list) }; }
 
 function renderNowVals(){
   const el = document.getElementById('nowVals');
   if (!doses.length) { el.innerHTML = ''; return; }
-  const now = Date.now(), p = effectAt('para', now, doses), i = effectAt('ibu', now, doses);
+  const now = Date.now(), p = effectAt('para', now, doses), i = nsaidAt(now, doses);
   el.innerHTML = `<span class="muted">Now</span>
     <span><span class="key" style="background:var(--para)"></span>${p.toFixed(2)}</span>
-    <span><span class="key" style="background:var(--ibu)"></span>${i.toFixed(2)}</span>`;
+    <span><span class="key" style="background:var(--ns)"></span>${i.toFixed(2)}</span>`;
 }
 
 function renderChart(){
@@ -838,17 +884,17 @@ function renderChart(){
           <text x="${x(t)}" y="${Ht-B+17}" text-anchor="middle" style="${new Date(t).getHours() === 0 ? 'fill:var(--ink);font-weight:600' : ''}">${new Date(t).getHours() === 0 ? fmtDate(t) : fmtTime(t)}</text>`;
   // data
   g += `<g clip-path="url(#clip)">
-    <path d="${area(past, zero, ibu)}" style="fill:var(--ibu)" fill-opacity=".14"/>
+    <path d="${area(past, zero, ibu)}" style="fill:var(--ns)" fill-opacity=".14"/>
     <path d="${area(past, zero, bot)}" style="fill:var(--para)" fill-opacity=".14"/>
-    <path d="${area(fut, zero, ibu)}" style="fill:var(--ibu)" fill-opacity=".06"/>
+    <path d="${area(fut, zero, ibu)}" style="fill:var(--ns)" fill-opacity=".06"/>
     <path d="${area(fut, zero, bot)}" style="fill:var(--para)" fill-opacity=".06"/>
     <path d="${line(past, top)}" fill="none" style="stroke:var(--muted)" stroke-width="1.25" stroke-linejoin="round" opacity=".8"/>
     <path d="${line(fut, top)}" fill="none" style="stroke:var(--muted)" stroke-width="1.25" stroke-dasharray="2 3" opacity=".7"/>
     <path d="${line(past, ibu)}" fill="none" style="stroke:var(--card)" stroke-width="5" stroke-linejoin="round"/>
-    <path d="${line(past, ibu)}" fill="none" style="stroke:var(--ibu)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="${line(past, ibu)}" fill="none" style="stroke:var(--ns)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="${line(past, bot)}" fill="none" style="stroke:var(--card)" stroke-width="5" stroke-linejoin="round"/>
     <path d="${line(past, bot)}" fill="none" style="stroke:var(--para)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <path d="${line(fut, ibu)}" fill="none" style="stroke:var(--ibu)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
+    <path d="${line(fut, ibu)}" fill="none" style="stroke:var(--ns)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
     <path d="${line(fut, bot)}" fill="none" style="stroke:var(--para)" stroke-width="1.75" stroke-dasharray="6 4" stroke-linecap="round"/>
   </g>`;
   g += `<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" style="stroke:var(--axis)" stroke-width="1"/>`;
@@ -883,7 +929,7 @@ function renderChart(){
   g += `<g id="hover" visibility="hidden">
     <line id="hLine" y1="${T}" y2="${y(0)}" style="stroke:var(--muted)" stroke-width="1"/>
     <circle id="hP" r="4" style="fill:var(--para);stroke:var(--card)" stroke-width="2"/>
-    <circle id="hI" r="4" style="fill:var(--ibu);stroke:var(--card)" stroke-width="2"/></g>`;
+    <circle id="hI" r="4" style="fill:var(--ns);stroke:var(--card)" stroke-width="2"/></g>`;
   svg.innerHTML = g;
   chartState = { start, end, all, x, y };
   if (!chartScrolled && sc.clientWidth) { chartToToday(); chartScrolled = true; }
@@ -901,7 +947,7 @@ function chartToToday(){
     const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * C.W;
     const t = chartState.start + (vx - C.L) / (C.W - C.L - C.R) * (chartState.end - chartState.start);
     if (t < chartState.start || t > chartState.end) return leave();
-    const now = Date.now(), { p, i } = valuesAt(t, now, chartState.all), { y } = chartState;
+    const now = Date.now(), { p, i, ib, au } = valuesAt(t, now, chartState.all), { y } = chartState;
     document.getElementById('hover').setAttribute('visibility', 'visible');
     const hl = document.getElementById('hLine'); hl.setAttribute('x1', vx); hl.setAttribute('x2', vx);
     const hp = document.getElementById('hP'); hp.setAttribute('cx', vx); hp.setAttribute('cy', y(p));
@@ -909,7 +955,7 @@ function chartToToday(){
     const near = chartState.all.filter(d => Math.abs(d.t - t) < 20*MIN).sort((a,b) => Math.abs(a.t-t) - Math.abs(b.t-t))[0];
     tip.innerHTML = `<div class="r"><b>${fmtDay(t)}</b><span class="muted" style="font-weight:400">${t > now ? 'planned' : ''}</span></div><hr>
       <div class="r"><span><span class="key" style="background:var(--para)"></span>Paracetamol</span><span>${p.toFixed(2)}</span></div>
-      <div class="r"><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen</span><span>${i.toFixed(2)}</span></div>
+      ${[['ibu', ib], ['aul', au]].filter(([id, v]) => id === NS || v > 0.005).map(([id, v]) => `<div class="r"><span><span class="key" style="background:var(--${id})"></span>${DRUGS[id].name}</span><span>${v.toFixed(2)}</span></div>`).join('')}
       <div class="r"><span class="muted">Combined</span><span>${(p+i).toFixed(2)}</span></div>` +
       (near ? `<hr><div class="muted">${near.user ? 'Your plan:' : near.planned ? 'Suggested:' : 'Took'} ${DRUGS[near.drug].name.toLowerCase()} ${near.mg} mg at ${fmtTime(near.t)}</div>` : '');
     tip.style.display = 'block';
@@ -942,7 +988,7 @@ function chartToToday(){
       return `<button data-drug="${id}" title="${iss.join('; ')}"><span class="key" style="background:var(--${id})"></span>${future ? 'Plan' : 'Log'} ${DRUGS[id].name.toLowerCase()}${iss.length ? ' <span class="flag">!</span>' : ''}</button>`;
     };
     pop.innerHTML = `<div class="pop-head"><b>${fmtDay(t)}</b>${asleepAt(t) ? ' <span class="muted small">in sleep hours</span>' : ''}<button class="del" data-close title="Close">✕</button></div>
-      <div class="pop-btns">${btn('para')}${btn('ibu')}</div>
+      <div class="pop-btns">${btn('para')}${btn(NS)}</div>
       ${future ? '' : '<div class="muted small">This time is in the past, so it will be logged as taken.</div>'}`;
     pop.hidden = false; tip.style.display = 'none';
     const px = vx - document.getElementById('chartScroll').scrollLeft;
@@ -963,7 +1009,7 @@ function chartToToday(){
 
 // ---------- UI ----------
 function renderDrug(id){
-  const d = DRUGS[id], now = Date.now(), s = status(id, now), el = document.getElementById('card-'+id);
+  const d = DRUGS[id], now = Date.now(), s = status(id, now), el = document.getElementById(id === 'para' ? 'card-para' : 'card-ns');
   let badge = '', when, sub;
   if (s.state === 'due') {
     badge = `<span class="badge good"><i></i>Due</span>`;
@@ -983,7 +1029,7 @@ function renderDrug(id){
   const prog = s.last ? Math.min(1, (now - s.last.t) / span) : 1;
   const mark = s.last && s.rec > s.early ? Math.min(1, (s.early - s.last.t) / span) : null;
   el.innerHTML = `
-    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${mgOf(id)} mg${id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
+    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${mgOf(id)} mg${id === 'aul' ? ' · after a meal' : id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
     <div class="when num">${when}</div>
     <div class="small muted">${sub}</div>
     <div class="bar"><i style="width:${Math.round(prog*100)}%"></i>${mark != null ? `<b style="left:${(mark*100).toFixed(1)}%" title="Earliest allowed"></b>` : ''}</div>
@@ -1007,10 +1053,10 @@ const RELIEF_MAX = 3, BANDS = [[0, 'None'], [0.3, 'Mild'], [0.8, 'Good'], [1.4, 
 const bandOf = v => BANDS.filter(b => v >= b[0]).at(-1);
 function renderRelief(){
   const el = document.getElementById('relief'), now = Date.now();
-  const p = effectAt('para', now, doses), i = effectAt('ibu', now, doses), tot = p + i;
+  const p = effectAt('para', now, doses), i = nsaidAt(now, doses), tot = p + i;
   const band = bandOf(tot), pct = v => (Math.min(v, RELIEF_MAX) / RELIEF_MAX * 100);
   // Where it's heading, from the doses you've taken (plans not counted)
-  const at = t => effectAt('para', t, doses) + effectAt('ibu', t, doses);
+  const at = t => effectAt('para', t, doses) + nsaidAt(t, doses);
   let trend = '';
   if (tot > 0.02 || at(now + 30*MIN) > 0.02) {
     if (at(now + 10*MIN) > tot + 0.005) {
@@ -1028,13 +1074,13 @@ function renderRelief(){
       <span class="relief-trend">${trend}</span></div>
     <div class="relief-track" title="Paracetamol ${p.toFixed(2)} · Ibuprofen ${i.toFixed(2)}">
       <div class="relief-fill" style="width:${pct(total).toFixed(2)}%">
-        ${[['para', p], ['ibu', i]].filter(x => x[1] > 0.005).map(([id, v]) => `<i style="flex-basis:${share(v)}%;background:var(--${id})"></i>`).join('')}
+        ${[['para', p], ['ns', i]].filter(x => x[1] > 0.005).map(([id, v]) => `<i style="flex-basis:${share(v)}%;background:var(--${id})"></i>`).join('')}
       </div>
     </div>
     <div class="relief-ticks">${BANDS.slice(1).map(b => `<span class="relief-tick" style="left:${pct(b[0])}%"></span>`).join('')}</div>
     <div class="relief-scale">${BANDS.map((b, k) => { const end = BANDS[k+1]?.[0] ?? RELIEF_MAX;
       return `<span class="${b === band ? 'on' : ''}" style="left:${pct((b[0] + end) / 2)}%">${b[1]}</span>`; }).join('')}</div>
-    <div class="relief-key"><span><span class="key" style="background:var(--para)"></span>Paracetamol ${p.toFixed(2)}</span><span><span class="key" style="background:var(--ibu)"></span>Ibuprofen ${i.toFixed(2)}</span></div>
+    <div class="relief-key"><span><span class="key" style="background:var(--para)"></span>Paracetamol ${p.toFixed(2)}</span><span><span class="key" style="background:var(--ns)"></span>${nsLabel(now)} ${i.toFixed(2)}</span></div>
     ${painRow(now)}`;
   el.querySelectorAll('[data-pain]').forEach(b => b.onclick = () => logPain(+b.dataset.pain));
 }
@@ -1086,13 +1132,21 @@ function renderCombo(){
   const el = document.getElementById('combo'), now = Date.now(), show = bothReady(now);
   el.hidden = !show;
   if (!show) return;
-  const due = Math.max(dueTime('para'), dueTime('ibu'));
-  el.innerHTML = `<div class="txt"><span class="pair"><i style="background:var(--para)"></i><i style="background:var(--ibu)"></i></span><b>Both ${due <= now ? 'due now' : `due by ${fmtTime(due)}`}</b>
-      <div class="small muted">${tabsText('para')} paracetamol + ${tabsText('ibu')} ibuprofen, with food</div></div>
+  const due = Math.max(dueTime('para'), dueTime(NS));
+  el.innerHTML = `<div class="txt"><span class="pair"><i style="background:var(--para)"></i><i style="background:var(--ns)"></i></span><b>Both ${due <= now ? 'due now' : `due by ${fmtTime(due)}`}</b>
+      <div class="small muted">${tabsText('para')} paracetamol + ${tabsText(NS)} ${DRUGS[NS].name.replace('I','i')}, ${NS === 'aul' ? 'after a meal' : 'with food'}</div></div>
     <button class="take" id="takeBoth">Took both</button>`;
-  el.querySelector('#takeBoth').onclick = () => checkFirst(['para','ibu'], takeBoth);
+  el.querySelector('#takeBoth').onclick = () => checkFirst(['para', NS], takeBoth);
 }
 
+// "Today 12:30 · 16:00 · 19:30 · 23:25": the rest of the day's doses, so you can see them ahead
+function times(id, left){
+  if (left === 0 || !dosesOf(id).length) return '';
+  const now = Date.now(), ts = medPlanToday(id).slice(0, left ?? 8);
+  if (!ts.length) return '';
+  const today = dayStart(ts[0]) === dayStart(now) || wakeBefore(ts[0]) === wakeBefore(now);
+  return `<div class="small med-times num">${today ? 'Today' : fmtDate(ts[0])} ${ts.map(t => t <= now + MIN ? '<b>now</b>' : fmtTime(t)).join(' · ')}</div>`;
+}
 function renderMeds(){
   const el = document.getElementById('meds'), now = Date.now();
   el.innerHTML = '<h3>Other medicines</h3>' + Object.entries(MEDS).map(([id, m]) => {
@@ -1121,6 +1175,7 @@ function renderMeds(){
       <div class="med-main">
         <div class="med-name"><span class="swatch"></span>${m.name} <span class="muted small" style="font-weight:400">${m.perDay}× a day</span></div>
         <div class="small muted" style="margin-top:2px">${status}${last && left !== 0 ? ` · last ${fmtDay(last.t)}` : ''}</div>
+        ${times(id, left)}
         ${extra}
       </div>
       ${left === 0 ? '' : `<button class="take" data-med="${id}">Took it</button>`}
@@ -1138,7 +1193,7 @@ function renderMeds(){
 
 function renderLog(){
   const now = Date.now(), rows = doses.filter(d => d.t > now - 24*H).sort((a,b) => b.t - a.t);
-  document.getElementById('totals').innerHTML = rows.length ? ['para','ibu'].map(id => {
+  document.getElementById('totals').innerHTML = rows.length ? ACTIVE().map(id => {
     const d = DRUGS[id], mg = mgToday(id, now), over = mg > d.maxMg;
     return `<span class="num" title="Today, since you woke up" style="${over ? 'color:var(--crit);font-weight:600' : ''}"><span class="key" style="background:var(--${id})"></span>${mg / 1000}/${d.maxMg / 1000} g</span>`;
   }).join('') : '';
@@ -1151,7 +1206,7 @@ function renderLog(){
       <td style="width:1%"><button class="del" data-id="${d.id}" title="Delete">✕</button></td></tr>`;
     const issues = problems(d), odd = !!DRUGS[d.drug] && d.mg !== mgOf(d.drug);
     return `<tr>
-      <td><span class="key" style="background:var(--${d.drug})"></span>${nameOf(d.drug)}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${d.drug === 'ibu' ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
+      <td><span class="key" style="background:var(--${d.drug})"></span>${nameOf(d.drug)}${odd ? ` <span class="muted small">${d.mg} mg</span>` : ''}${isNsaid(d.drug) ? ` <button class="food ${d.food ? 'yes' : d.food === false ? 'no' : ''}" data-id="${d.id}" title="Tap to change">${d.food ? 'with food' : d.food === false ? 'no food' : 'food?'}</button>` : ''}${issues.length ? `<span class="flag" title="${issues.join('; ')}">!</span>` : ''}</td>
       <td style="text-align:right">${dtPicker(d.t, d.id, -2, 0, 'past')}</td>
       <td style="width:1%"><button class="del" data-id="${d.id}" title="Delete">✕</button></td></tr>`; }).join('')
     : '<tr><td class="muted small">Nothing logged yet.</td></tr>';
@@ -1190,7 +1245,7 @@ function renderPlans(){
     toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
   });
 }
-function render(){ prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderCombo(); renderDrug('para'); renderDrug('ibu'); renderMeds(); paintCourse(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+function render(){ prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderCombo(); renderDrug('para'); renderDrug(NS); renderMeds(); paintCourse(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
 
 // ---------- theme ----------
 const themeBtn = document.getElementById('themeBtn');
@@ -1221,15 +1276,15 @@ function renderAlerts(){
   const el = document.getElementById('alertBar'), now = Date.now();
   for (const id of [...alerts]) if (dueTime(id) > now) alerts.delete(id);   // no longer due (e.g. logged in history)
   el.hidden = !alerts.size;
-  const both = alerts.has('para') && alerts.has('ibu');
+  const both = alerts.has('para') && alerts.has(NS);
   el.innerHTML = (both ? `
     <div class="alert">
-      <span class="pulse" style="background:linear-gradient(90deg, var(--para) 50%, var(--ibu) 50%)"></span>
-      <div class="alert-text"><b>Paracetamol and ibuprofen are due</b><span class="muted small">${doseText('para')} + ${doseText('ibu')}</span></div>
-      <button class="take" style="--c:var(--ibu)" id="alertBoth">Took both</button>
-      <button data-snooze="para,ibu">Snooze ${SNOOZE_MIN} min</button>
-      <button class="del" data-dismiss="para,ibu" title="Dismiss">✕</button>
-    </div>` : '') + [...alerts].filter(id => !(both && (id === 'para' || id === 'ibu'))).map(id => `
+      <span class="pulse" style="background:linear-gradient(90deg, var(--para) 50%, var(--ns) 50%)"></span>
+      <div class="alert-text"><b>Paracetamol and ${DRUGS[NS].name.replace('I','i')} are due</b><span class="muted small">${doseText('para')} + ${doseText(NS)}</span></div>
+      <button class="take" style="--c:var(--ns)" id="alertBoth">Took both</button>
+      <button data-snooze="para,${NS}">Snooze ${SNOOZE_MIN} min</button>
+      <button class="del" data-dismiss="para,${NS}" title="Dismiss">✕</button>
+    </div>` : '') + [...alerts].filter(id => !(both && (id === 'para' || id === NS))).map(id => `
     <div class="alert">
       <span class="pulse" style="background:var(--${id})"></span>
       <div class="alert-text"><b>${nameOf(id)} ${isAre(id)} due</b><span class="muted small">${doseText(id)}</span></div>
@@ -1238,7 +1293,7 @@ function renderAlerts(){
       <button class="del" data-dismiss="${id}" title="Dismiss">✕</button>
     </div>`).join('');
   el.querySelectorAll('[data-take]').forEach(b => b.onclick = () => checkFirst([b.dataset.take], () => take(b.dataset.take)));
-  el.querySelector('#alertBoth')?.addEventListener('click', () => checkFirst(['para','ibu'], takeBoth));
+  el.querySelector('#alertBoth')?.addEventListener('click', () => checkFirst(['para', NS], takeBoth));
   el.querySelectorAll('[data-snooze]').forEach(b => b.onclick = () => b.dataset.snooze.split(',').forEach(snooze));
   el.querySelectorAll('[data-dismiss]').forEach(b => b.onclick = () => { b.dataset.dismiss.split(',').forEach(id => alerts.delete(id)); render(); });
 }
@@ -1290,7 +1345,7 @@ function preRemind(id, due){
 function tick(){
   renderRelief();
   const now = Date.now(); let anyDue = false, anySoon = false;
-  for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
+  for (const id of [...ACTIVE(), ...Object.keys(MEDS)]) {
     if (!dosesOf(id).length && !nextPlan(id)) continue;
     const due = dueTime(id);   // your plan if set, otherwise the recommended time
     if (due == null) continue;
@@ -1303,11 +1358,11 @@ function tick(){
   }
   for (const [doseId, at] of Object.entries(foodNag)) if (now >= at) {
     delete foodNag[doseId]; beep();
-    notify('Eat something with your ibuprofen', 'A snack or a glass of milk helps protect your stomach.', 'food', [{ action:'ate', title:'Done' }], { doseId });
-    toast('Reminder: eat something with your ibuprofen.', null, [{ label:'Done', fn: () => { const d = doses.find(x => x.id === doseId); if (d) setFood(d, true); } }]);
+    notify(`Eat something with your ${nameIn(NS)}`, 'A snack or a glass of milk helps protect your stomach.', 'food', [{ action:'ate', title:'Done' }], { doseId });
+    toast(`Reminder: eat something with your ${nameIn(NS)}.`, null, [{ label:'Done', fn: () => { const d = doses.find(x => x.id === doseId); if (d) setFood(d, true); } }]);
   }
   if (!anyDue && !anySoon) {   // tab title shows the next dose
-    const k = dueTime('para') <= dueTime('ibu') ? 'para' : 'ibu';
+    const k = dueTime('para') <= dueTime(NS) ? 'para' : NS;
     document.title = doses.length ? `${DRUGS[k].name} ${fmtTime(dueTime(k))} · Pain relief` : 'Pain relief timer';
   }
   render();
@@ -1359,6 +1414,20 @@ paraSel.onchange = () => {
   plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); savePlans(); trackChanges();
   notified = {}; warned = {}; render();
 };
+// Anti-inflammatory in use: Aulin or ibuprofen
+const nsaidSel = document.getElementById('nsaidSel');
+function applyNsaid(){
+  document.documentElement.style.setProperty('--ns', `var(--${NS})`);
+  document.querySelectorAll('.ns-name').forEach(e => e.textContent = e.classList.contains('lc') ? DRUGS[NS].name.toLowerCase() : DRUGS[NS].name);
+  document.getElementById('addPlanNs').dataset.drug = NS;
+  nsaidSel.value = NS;
+}
+applyNsaid();
+nsaidSel.onchange = () => {
+  NS = nsaidSel.value === 'ibu' ? 'ibu' : 'aul'; localStorage.setItem(NSAID_KEY, NS);
+  plans = plans.filter(p => !isNsaid(p.drug) || p.drug === NS); savePlans(); trackChanges();
+  applyNsaid(); alerts.clear(); notified = {}; warned = {}; render();
+};
 document.getElementById('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify({ doses, plans: plans.map(({id, drug, t, mg}) => ({id, drug, t, mg})), sleep }, null, 1)], { type:'application/json' }));
@@ -1389,7 +1458,7 @@ let phone = (() => { try { return JSON.parse(localStorage.getItem(NTFY_KEY)) || 
 const newTopic = () => 'ptimer-' + [...crypto.getRandomValues(new Uint8Array(20))].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 function phoneItems(){
   const now = Date.now(), items = [];
-  for (const id of [...Object.keys(DRUGS), ...Object.keys(MEDS)]) {
+  for (const id of [...ACTIVE(), ...Object.keys(MEDS)]) {
     const due = (dosesOf(id).length || nextPlan(id)) ? dueTime(id) : null, name = nameOf(id);
     if (due == null) continue;
     const slots = [
@@ -1400,7 +1469,7 @@ function phoneItems(){
     for (const [k, at, title, message, priority, quietInSleep] of slots) {
       const seq = `${id}-${k}`;
       if (at < now + 20e3 || (quietInSleep && asleepAt(at))) continue;   // passed, or would wake you
-      items.push({ seq, at: Math.round(at / 1000), title, message, priority, tags: [{ para:'large_blue_circle', ibu:'large_orange_circle', amox:'pill', drops:'droplet' }[id]] });
+      items.push({ seq, at: Math.round(at / 1000), title, message, priority, tags: [{ para:'large_blue_circle', ibu:'large_orange_circle', aul:'red_circle', amox:'pill', drops:'droplet' }[id]] });
     }
   }
   return items;
@@ -1450,7 +1519,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 19;
+const APP_VERSION = 20;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
@@ -1461,7 +1530,7 @@ let syncedOnce = false, syncBusy = false, syncAgain = false, syncTimer = null;
 const recData = (k, r) => k === 'd'
   ? { id:r.id, drug:r.drug, t:r.t, mg:r.mg, ...(typeof r.food === 'boolean' ? { food:r.food } : {}) }
   : { id:r.id, drug:r.drug, t:r.t, mg:r.mg };
-const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : name === 'para' ? { tabs:paraTabs } : name === 'course' ? (abx ? { ...abx } : { off:true }) : { on:phone.on, topic:phone.topic };
+const settingVal = name => name === 'sleep' ? { from:sleep.from, to:sleep.to } : name === 'para' ? { tabs:paraTabs } : name === 'nsaid' ? { id:NS } : name === 'course' ? (abx ? { ...abx } : { off:true }) : { on:phone.on, topic:phone.topic };
 const saveSync = () => localStorage.setItem(SYNC_KEY, JSON.stringify(syncSt));
 const fmtCode = c => c.replace(/(.{4})(?=.)/g, '$1-');
 // Compare what's stored now with what was last recorded, and stamp anything new, changed or deleted
@@ -1473,7 +1542,7 @@ function trackChanges(){
     if (!m || m.h !== h || m.del) { syncSt.meta[r.id] = { k, u: now, h }; changed = true; }
   }
   for (const [id, m] of Object.entries(syncSt.meta)) if (!seen.has(id) && !m.del) { syncSt.meta[id] = { k: m.k, u: now, del: true }; changed = true; }
-  for (const name of ['sleep', 'phone', 'para', 'course']) {
+  for (const name of ['sleep', 'phone', 'para', 'course', 'nsaid']) {
     const h = JSON.stringify(settingVal(name));
     if (!syncSt.set[name] && name === 'course' && !abx) { syncSt.set[name] = { u: 0, h }; continue; }   // never set here: another device's course wins
     if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: now, h }; changed = true; }
@@ -1502,6 +1571,7 @@ function applyRemote(state){
     if (name === 'sleep') { sleep = s.v; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
     if (name === 'phone') { phone = s.v; localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); localStorage.removeItem(NTFY_SENT); paintPhone(); }
     if (name === 'course') { abx = s.v.off ? null : s.v; if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY); }
+    if (name === 'nsaid') { NS = s.v.id === 'ibu' ? 'ibu' : 'aul'; localStorage.setItem(NSAID_KEY, NS); applyNsaid(); }
     if (name === 'para') { paraTabs = s.v.tabs === 2 ? 2 : 1; localStorage.setItem(PARA_KEY, String(paraTabs)); paraSel.value = String(paraTabs); plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); }
     syncSt.set[name] = { u: s.u, h: JSON.stringify(settingVal(name)) };
   }
@@ -1535,7 +1605,7 @@ async function syncNow(){
 // Two copies of the same dose (logged on both devices before pairing): keep the first
 function dedupe(){
   let n = 0;
-  for (const id of ['para', 'ibu']) {
+  for (const id of ['para', 'ibu', 'aul']) {
     let prev = null;
     for (const d of dosesOf(id)) { if (prev && d.t - prev.t < 10*MIN) { doses = doses.filter(x => x !== d); n++; } else prev = d; }
   }
@@ -1563,7 +1633,7 @@ function paintSync(){
 }
 async function startSync(space, joining){
   syncSt = { space, meta:{}, set:{}, last:0 }; saveSync();
-  if (joining) for (const name of ['sleep', 'phone', 'para', 'course']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
+  if (joining) for (const name of ['sleep', 'phone', 'para', 'course', 'nsaid']) syncSt.set[name] = { u:0, h: JSON.stringify(settingVal(name)) };   // the other device's settings win
   // stamp existing records old (u = 1) so anything the other device has wins, but nothing local is lost
   for (const [k, list] of [['d', doses], ['p', plans]]) for (const r of list) syncSt.meta[r.id] = { k, u: 1, h: JSON.stringify(recData(k, r)) };
   if (!joining) trackChanges();
