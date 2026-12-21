@@ -382,7 +382,7 @@ function isNsaid(id){ return id === 'ibu' || id === 'aul'; }
 // Other medicines: logged and reminded at a fixed interval, kept off the relief chart
 const MEDS = {
   amox:  { name:'Amoksiklav', inText:'Amoksiklav', perDay:3, what:'1 tablet, with a meal' },
-  drops: { name:'Ear drops',  inText:'ear drops',  perDay:4, minGapH:3, what:'3 drops in the left ear', plural:true },
+  drops: { name:'Ear drops',  inText:'ear drops',  perDay:4, minGapH:3, squeezeH:1.5, what:'3 drops in the left ear', plural:true },
 };
 const isMed = id => !!MEDS[id];
 const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
@@ -390,14 +390,14 @@ const nameOf = id => id === 'pain' ? 'Pain' : (DRUGS[id] || MEDS[id])?.name ?? i
 const nameIn = id => id === 'pain' ? 'pain score' : MEDS[id]?.inText ?? nameOf(id).toLowerCase();
 const doseText = id => isMed(id) ? MEDS[id].what : id === 'aul' ? `${tabsText(id)} in water, after a meal` : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
 // Doses spread over the waking day: ideally every 24/perDay h, but the day's last dose comes no later
-// than 30 min before bedtime. A late first dose squeezes the rest evenly (never under 4 h apart);
-// if a dose no longer fits before bedtime, the next one is the following morning.
+// than 30 min before bedtime. A late start squeezes the rest evenly; ear drops may go as close as 1½ h apart
+// so all 4 still fit. Only if a dose can't fit before bedtime does the next one move to the morning.
 const MED_MIN_GAP = 4, MED_BEFORE_BED = 30*MIN;
 // Total taken since you woke up. The daily limits count the same way: each waking day starts fresh at wake-up.
 const mgToday = (id, now = Date.now()) => { const w = wakeBefore(now); return dosesOf(id).filter(x => x.t >= w && x.t <= now).reduce((s, x) => s + x.mg, 0); };
-function wakeBefore(t){   // when the waking day containing t began
+function wakeBefore(t){   // when the waking day containing t began: your set wake-up time (a dose in the night counts for the day before)
   let best = -Infinity;
-  for (const k of [0, -1, -2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d)[1]; if (b <= t) best = Math.max(best, b); }
+  for (const k of [0, -1, -2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d, true)[1]; if (b <= t) best = Math.max(best, b); }
   return best;
 }
 function latestOn(wake){   // last dose time for the waking day that began at `wake`
@@ -411,7 +411,8 @@ function medDue(id, list = doses){
   const every = 24 / m.perDay * H, wake = wakeBefore(last.t), latest = latestOn(wake);
   const left = m.perDay - mine.filter(d => d.t >= wake).length;
   if (left > 0) {
-    const t = last.t + Math.max((m.minGapH ?? MED_MIN_GAP)*H, Math.min(every, (latest - last.t) / left));
+    const span = (latest - last.t) / left, ideal = Math.max((m.minGapH ?? MED_MIN_GAP)*H, Math.min(every, span));
+    const t = last.t + (last.t + ideal <= latest ? ideal : m.squeezeH && span >= m.squeezeH*H ? span : Infinity);
     if (t <= latest) return Math.round(t / (5*MIN)) * 5*MIN;
   }
   return shiftAwake(Math.max(last.t + every, last.t + (m.minGapH ?? MED_MIN_GAP)*H));
@@ -462,7 +463,7 @@ if (navigator.storage?.persist) navigator.storage.persist().then(ok => {
 // ---------- timing ----------
 const dosesOf = (id, list = doses) => list.filter(d => d.drug === id).sort((a,b) => a.t - b.t);
 const windowAt = (mine, t) => { const w = wakeBefore(t); return mine.filter(x => x.t >= w && x.t <= t); };   // doses of the waking day containing t
-function nextWake(t){ let best = Infinity; for (const k of [0, 1, 2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d)[1]; if (b > t) best = Math.min(best, b); } return best; }
+function nextWake(t){ let best = Infinity; for (const k of [0, 1, 2]) { const d = new Date(t); d.setDate(d.getDate() + k); const b = sleepSpan(d, true)[1]; if (b > t) best = Math.min(best, b); } return best; }
 function fitsCap(id, mine, t, mgNext){
   const w = windowAt(mine, t), d = DRUGS[id];
   return (!d.maxDoses || w.length + 1 <= d.maxDoses) && w.reduce((s,x) => s + x.mg, 0) + mgNext <= d.maxMg;
@@ -481,11 +482,12 @@ const earliest = (id, from, list, mg) => nextTime(id, 'minGap', from, list, mg);
 const SLEEP_KEY = 'painTimer.sleep.v1';
 let sleep = (() => { try { return JSON.parse(localStorage.getItem(SLEEP_KEY)) || { from:'23:00', to:'07:00' }; } catch { return { from:'23:00', to:'07:00' }; } })();
 const hm = s => s.split(':').map(Number);
-function sleepSpan(day){   // the sleep period that starts on this calendar day
+function sleepSpan(day, fixed = false){   // the sleep period that starts on this calendar day (fixed: your set times only)
   const a = new Date(day); a.setHours(...hm(sleep.from), 0, 0);
   const b = new Date(day); b.setHours(...hm(sleep.to), 0, 0);
   if (b <= a) b.setDate(b.getDate() + 1);
   let A = a.getTime(), B = b.getTime();
+  if (fixed) return [A, B];
   // A dose you've planned or taken inside sleep hours means you're up then:
   // in the first half it moves bedtime later, in the second half it moves waking earlier.
   const mid = (A + B) / 2;
@@ -500,9 +502,17 @@ function asleepAt(t){
   return null;
 }
 const shiftAwake = t => { const w = asleepAt(t); return w ? w[1] : t; };
-// For Aulin/ibuprofen, the suggested time also waits 8 h after the other one (they shouldn't overlap)
-const otherNsaidUntil = (id, list = doses) => { if (!isNsaid(id)) return 0; const o = dosesOf(NSAIDS.find(x => x !== id), list).at(-1); return o ? o.t + 8*H : 0; };
-const recommended = (id, from, list, mg) => shiftAwake(nextTime(id, 'recGap', Math.max(from, otherNsaidUntil(id, list)), list, mg));
+// Suggested time. If it falls while you're asleep but today's limit still has room, it's moved to just
+// before bed (at least 1 h after your last dose) instead of waiting for the morning.
+function recommended(id, from, list = doses, mg = mgOf(id)){
+  const t = nextTime(id, 'recGap', from, list, mg), w = asleepAt(t);
+  if (!w) return t;
+  const mine = dosesOf(id, list), last = mine.at(-1);
+  const bed = Math.ceil(Math.max(w[0] - MED_BEFORE_BED, from, last ? last.t + H : 0) / (5*MIN)) * 5*MIN;
+  return bed < w[0] && fitsCap(id, mine, bed, mg) ? bed : w[1];
+}
+// The other anti-inflammatory, if taken in the last 8 h (shown on the card; they shouldn't be combined)
+const otherNsaidRecent = (id, now = Date.now()) => { if (!isNsaid(id)) return null; const o = dosesOf(id === 'ibu' ? 'aul' : 'ibu').filter(d => d.t <= now).at(-1); return o && now - o.t < 8*H ? o : null; };
 function status(id, now = Date.now()){
   const d = DRUGS[id], mine = dosesOf(id).filter(x => x.t <= now), last = mine.at(-1);
   const w = windowAt(mine, now);
@@ -1024,6 +1034,8 @@ function renderDrug(id){
     if (nextPlan(id)) sub += ` · planned ${fmtDay(nextPlan(id).t)}`;
   }
   if (snoozeUntil[id]) sub = `Snoozed until ${fmtTime(snoozeUntil[id])}`;
+  const clash = otherNsaidRecent(id, now);
+  if (clash) sub += `<br><span style="color:var(--warn)">⚠ You took ${nameOf(clash.drug).toLowerCase().replace('aulin', 'Aulin')} at ${fmtTime(clash.t)}: don't combine them</span>`;
   const span = s.last ? s.rec - s.last.t : 1;
   const prog = s.last ? Math.min(1, (now - s.last.t) / span) : 1;
   const mark = s.last && s.rec > s.early ? Math.min(1, (s.early - s.last.t) / span) : null;
@@ -1505,7 +1517,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
