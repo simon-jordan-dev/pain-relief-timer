@@ -361,7 +361,7 @@ let paraTabs = localStorage.getItem(PARA_KEY) === '2' ? 2 : 1;
 const DRUGS = {
   para: { name:'Paracetamol', tabMg:500, maxMg:4000, ka:2.0, ke:0.30,
           minGap: () => 0, recGap: () => paraTabs === 2 ? 6 : 4 },
-  ibu:  { name:'Ibuprofen', tabMg:400, ka:1.0, ke:0.22,
+  ibu:  { name:'Ibuprofen', tabMg:400, ka:1.5, ke:0.35,   // half-life about 2 h, peak about 1¼ h after a dose
           get maxDoses(){ return regimen.maxDoses; }, get maxMg(){ return regimen.maxMg; },
           minGap: () => 0, recGap: () => regimen.recH },
   // Aulin (nimesulide) 100 mg granules: 1 sachet twice a day after a meal, at most 200 mg a day
@@ -788,7 +788,7 @@ function curve(id, h){
 }
 // Blood level from every dose of a drug (1 = one standard dose at its peak), then turned into relief.
 // Relief needs the level above a threshold (40% of a single dose's peak), so it fades out within hours
-// instead of lingering: about 4–5 h for paracetamol 500 mg, 6–7 h for ibuprofen 400 mg or Aulin 100 mg.
+// instead of lingering: about 4–5 h for paracetamol 500 mg or ibuprofen 400 mg, about 7 h for Aulin 100 mg.
 // Above one dose's peak it adds less and less (two at once isn't twice the relief).
 const STD_MG = { para:500, ibu:400, aul:100 }, SCALE = { para:0.6, ibu:1, aul:1 }, THRESH = 0.4;
 const levelAt = (id, t, list) => list.reduce((s, d) => d.drug === id ? s + d.mg / STD_MG[id] * curve(id, (t - d.t)/H) : s, 0);
@@ -1500,7 +1500,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
