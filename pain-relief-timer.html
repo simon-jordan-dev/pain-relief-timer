@@ -69,8 +69,12 @@
   .drug.para { --c:var(--para); } .drug.ibu { --c:var(--ibu); } .drug.aul { --c:var(--aul); }
   :root { --ns:var(--aul); }
   .drug .top { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:24px; }
-  .drug h2 { margin:0; font-size:.95rem; font-weight:600; display:flex; align-items:center; gap:8px; }
-  .drug h2 .mg { font-weight:400; font-size:.82rem; }
+  .drug h2 { margin:0; font-size:.95rem; font-weight:600; display:flex; align-items:center; gap:8px; white-space:nowrap; min-width:0; }
+  .drug .dose { margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .drug .badge { white-space:nowrap; flex:none; }
+  .drug .when { white-space:nowrap; }
+  .drug .foot { flex-direction:column; align-items:stretch; gap:10px; margin-top:auto; padding-top:16px; }
+  .drug .foot .take { width:100%; white-space:nowrap; }
   .swatch { width:8px; height:8px; border-radius:2px; background:var(--c); flex:none; }
   .badge { display:inline-flex; align-items:center; gap:6px; font-size:.75rem; font-weight:600; padding:2px 8px 2px 7px;
            border-radius:999px; background:var(--soft); color:var(--ink); }
@@ -1024,7 +1028,8 @@ function renderDrug(id){
   const prog = s.last ? Math.min(1, (now - s.last.t) / span) : 1;
   const mark = s.last && s.rec > s.early ? Math.min(1, (s.early - s.last.t) / span) : null;
   el.innerHTML = `
-    <div class="top"><h2><span class="swatch"></span>${d.name} <span class="muted mg">${mgOf(id)} mg${id === 'aul' ? ' · after a meal' : id === 'ibu' ? ' · with food' : ''}</span></h2>${badge}</div>
+    <div class="top"><h2><span class="swatch"></span>${d.name}</h2>${badge}</div>
+    <div class="small muted dose">${tabsText(id)}${id === 'aul' ? ' · after a meal' : id === 'ibu' ? ' · with food' : ''}</div>
     <div class="when num">${when}</div>
     <div class="small muted">${sub}</div>
     <div class="bar"><i style="width:${Math.round(prog*100)}%"></i>${mark != null ? `<b style="left:${(mark*100).toFixed(1)}%" title="Earliest allowed"></b>` : ''}</div>
@@ -1500,7 +1505,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
