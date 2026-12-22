@@ -1120,6 +1120,7 @@ function logPain(score){
 // Antibiotic course: `left` tablets were left at time `at`; every dose logged after that uses one.
 const COURSE_KEY = 'painTimer.course.v1';
 let abx = (() => { try { return JSON.parse(localStorage.getItem(COURSE_KEY)); } catch { return null; } })();
+let courseCleared = false;   // true only when you empty the total in Settings yourself
 const courseLeft = () => abx ? Math.max(0, abx.left - dosesOf('amox').filter(d => d.t > abx.at).length) : null;
 function courseEnd(){   // time of the last tablet, if each is taken when suggested
   const left = courseLeft();
@@ -1257,7 +1258,7 @@ function renderPlans(){
     toast(`Removed ${DRUGS[p.drug].name.toLowerCase()} at ${fmtDay(p.t)}`, () => { plans.push(p); savePlans(); render(); });
   });
 }
-function render(){ NS = currentNsaid(); document.documentElement.style.setProperty('--ns', `var(--${NS})`); prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderCombo(); renderDrug('para'); renderDrug('ibu'); renderDrug('aul'); renderMeds(); paintCourse(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
+function render(){ NS = currentNsaid(); document.documentElement.style.setProperty('--ns', `var(--${NS})`); prunePlans(); renderAlerts(); renderPlans(); renderRelief(); renderCombo(); renderDrug('para'); renderDrug('ibu'); renderDrug('aul'); renderMeds(); paintCourse(); paintCourse(); renderChart(); renderLog(); updateNotifyState(); syncPhone(); }
 
 // ---------- theme ----------
 const themeBtn = document.getElementById('themeBtn');
@@ -1412,7 +1413,8 @@ sf.onchange = st.onchange = () => {
 const abxTotal = document.getElementById('abxTotal'), abxLeftIn = document.getElementById('abxLeft');
 function paintCourse(){ const abxTotal = document.getElementById('abxTotal'), abxLeftIn = document.getElementById('abxLeft');
   if (editing(abxTotal.parentNode)) return; abxTotal.value = abx?.total ?? ''; abxLeftIn.value = abx ? courseLeft() : ''; }
-abxTotal.onchange = abxLeftIn.onchange = () => {
+abxTotal.onchange = abxLeftIn.onchange = e => {
+  if (!abxTotal.value) { if (e.target !== abxTotal) return; courseCleared = true; }   // only emptying the total stops tracking
   const total = Math.round(+abxTotal.value), left = Math.round(+abxLeftIn.value || 0);
   abx = total > 0 ? { total, left: Math.min(Math.max(left, 0), total), at: Date.now() } : null;
   if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY);
@@ -1517,7 +1519,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
@@ -1542,9 +1544,11 @@ function trackChanges(){
   for (const [id, m] of Object.entries(syncSt.meta)) if (!seen.has(id) && !m.del) { syncSt.meta[id] = { k: m.k, u: now, del: true }; changed = true; }
   for (const name of ['sleep', 'phone', 'para', 'course']) {
     const h = JSON.stringify(settingVal(name));
-    if (!syncSt.set[name] && name === 'course' && !abx) { syncSt.set[name] = { u: 0, h }; continue; }   // never set here: another device's course wins
+    // No pack here, and you didn't clear it yourself: never pass that on, so a device that lost its copy gets the count back
+    if (name === 'course' && !abx && !courseCleared) { if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: 0, h }; changed = true; } continue; }
     if (syncSt.set[name]?.h !== h) { syncSt.set[name] = { u: now, h }; changed = true; }
   }
+  courseCleared = false;
   if (changed) { saveSync(); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
 }
 // Bring in whatever the relay has that's newer than ours
@@ -1568,7 +1572,7 @@ function applyRemote(state){
     if ((syncSt.set[name]?.u ?? 0) >= s.u) continue;
     if (name === 'sleep') { sleep = s.v; localStorage.setItem(SLEEP_KEY, JSON.stringify(sleep)); sf.value = sleep.from; st.value = sleep.to; }
     if (name === 'phone') { phone = s.v; localStorage.setItem(NTFY_KEY, JSON.stringify(phone)); localStorage.removeItem(NTFY_SENT); paintPhone(); }
-    if (name === 'course') { abx = s.v.off ? null : s.v; if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY); }
+    if (name === 'course') { abx = s.v.off ? null : s.v; if (abx) localStorage.setItem(COURSE_KEY, JSON.stringify(abx)); else localStorage.removeItem(COURSE_KEY); paintCourse(); }
     if (name === 'para') { paraTabs = s.v.tabs === 2 ? 2 : 1; localStorage.setItem(PARA_KEY, String(paraTabs)); paraSel.value = String(paraTabs); plans = plans.map(p => p.drug === 'para' ? { ...p, mg: mgOf('para') } : p); }
     syncSt.set[name] = { u: s.u, h: JSON.stringify(settingVal(name)) };
   }
