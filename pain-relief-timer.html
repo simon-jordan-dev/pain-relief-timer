@@ -382,7 +382,7 @@ function isNsaid(id){ return id === 'ibu' || id === 'aul'; }
 // Other medicines: logged and reminded at a fixed interval, kept off the relief chart
 const MEDS = {
   amox:  { name:'Amoksiklav', inText:'Amoksiklav', perDay:3, what:'1 tablet, with a meal' },
-  drops: { name:'Ear drops',  inText:'ear drops',  perDay:4, minGapH:3, squeezeH:1.5, what:'3 drops in the left ear', plural:true },
+  drops: { name:'Ear drops',  inText:'ear drops',  perDay:3, minGapH:3, squeezeH:1.5, what:'3 drops in the left ear', plural:true },
 };
 const isMed = id => !!MEDS[id];
 const isAre = id => MEDS[id]?.plural ? 'are' : 'is';
@@ -391,7 +391,7 @@ const nameIn = id => id === 'pain' ? 'pain score' : MEDS[id]?.inText ?? nameOf(i
 const doseText = id => isMed(id) ? MEDS[id].what : id === 'aul' ? `${tabsText(id)} in water, after a meal` : `${tabsText(id)}${id === 'ibu' ? ' with food' : ''}`;
 // Doses spread over the waking day: ideally every 24/perDay h, but the day's last dose comes no later
 // than 30 min before bedtime. A late start squeezes the rest evenly; ear drops may go as close as 1½ h apart
-// so all 4 still fit. Only if a dose can't fit before bedtime does the next one move to the morning.
+// so all of them still fit. Only if a dose can't fit before bedtime does the next one move to the morning.
 const MED_MIN_GAP = 4, MED_BEFORE_BED = 30*MIN;
 // Total taken since you woke up. The daily limits count the same way: each waking day starts fresh at wake-up.
 const mgToday = (id, now = Date.now()) => { const w = wakeBefore(now); return dosesOf(id).filter(x => x.t >= w && x.t <= now).reduce((s, x) => s + x.mg, 0); };
@@ -1519,7 +1519,7 @@ paintPhone();
 // Each record (dose or plan) and setting carries the time it last changed on any device; the relay keeps the newest
 // version of each, plus deletions, and every device merges that back in. Devices pair by sharing a 16-character code.
 const SYNC_KEY = 'painTimer.sync.v1', SYNC_URL = RELAY_URL + 'sync', PAIR_URL = RELAY_URL + 'pair';
-const APP_VERSION = 25;
+const APP_VERSION = 26;
 const DEV_ID = localStorage.getItem('painTimer.dev') || (() => { const id = 'dev' + Math.random().toString(36).slice(2, 12); localStorage.setItem('painTimer.dev', id); return id; })();
 const DEV_NAME = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android phone'
   : /Windows/.test(navigator.userAgent) ? (location.hostname === 'localhost' ? 'PC app' : 'PC browser') : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Device';
